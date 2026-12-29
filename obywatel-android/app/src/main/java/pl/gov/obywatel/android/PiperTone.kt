@@ -40,17 +40,37 @@ internal object PiperTone {
     fun gains(ref: DoubleArray, src: DoubleArray, percent: Int) =
         DoubleArray(hz.size) { (ref[it]-src[it]).coerceIn(-6.0,6.0)*percent.coerceIn(0,100)/100 }
 
+    fun weighted(rows: List<DoubleArray>, scores: DoubleArray): DoubleArray {
+        require(rows.isNotEmpty() && rows.size == scores.size && scores.all { it in -1.0..1.0 })
+        val weights = scores.map { exp(5.0*it) }
+        return DoubleArray(rows.first().size) { k ->
+            rows.indices.sumOf { rows[it][k]*weights[it] } / weights.sum()
+        }
+    }
+
+    fun clips(bytes: ByteArray) = VoiceTakes.unpack(bytes).flatMap { VoiceTakes.windows(it) }
+        .filter { it.hasReaderSignal() }.also { require(it.isNotEmpty()) }
+
+    suspend fun calibrate(c: Context, slot: Int): Pair<String,String> = withContext(Dispatchers.Default) {
+        val bytes = LocalPolishVoice.withSource(c,slot) { it }
+        val target = LocalPolishVoice.speakerTarget(c,slot,bytes)
+        val scores = LocalPolishVoice.scoreClips(c,target,clips(bytes))
+        PiperLibrary.sourceHash(bytes) to scores.joinToString(",")
+    }
+
     suspend fun reference(c: Context, key: String, slot: Int): Pair<DoubleArray,Int>? = withContext(Dispatchers.Default) {
         val prefs = c.getSharedPreferences("reader_voice",0)
         val amount = prefs.getInt(key,0)
         if (amount <= 0 || !LocalPolishVoice.hasVoice(c,slot)) return@withContext null
         val bytes = LocalPolishVoice.withSource(c,slot) { it }
         if (prefs.getString("$key:source",null) != PiperLibrary.sourceHash(bytes)) return@withContext null
-        val rows = VoiceTakes.unpack(bytes).map {
+        val scores = prefs.getString("$key:scores",null)?.split(",")?.map { it.toDouble() }
+            ?.toDoubleArray() ?: return@withContext null
+        val rows = clips(bytes).map {
             ensureActive()
             bands(it,24000)
         }
-        DoubleArray(hz.size) { k -> rows.map { it[k] }.average() } to amount
+        weighted(rows,scores) to amount
     }
 
     fun filters(file: File, tone: Pair<DoubleArray,Int>): List<String> {

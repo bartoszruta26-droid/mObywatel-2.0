@@ -48,4 +48,10 @@ class PiperVoiceTest {
         assertTrue(PiperTone.gains(loud,a,50).all { it==3.0 })
         assertNotEquals(PiperTone.key("e","darkman",0),PiperTone.key("e","meski_wg_glos",0))
     }
+    @Test fun closerSpeakerWindowsContributeMore() {
+        val rows = listOf(doubleArrayOf(0.0),doubleArrayOf(10.0))
+        assertEquals(5.0,PiperTone.weighted(rows,doubleArrayOf(.5,.5))[0],.0001)
+        assertTrue(PiperTone.weighted(rows,doubleArrayOf(.1,.9))[0] > 9)
+        assertTrue(runCatching { PiperTone.weighted(rows,doubleArrayOf(Double.NaN,.1)) }.isFailure)
+    }
 }

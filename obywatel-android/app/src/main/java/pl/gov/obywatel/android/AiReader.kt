@@ -518,16 +518,15 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     Text("Korekcja widma przy odczycie i eksporcie w Lektorze. Zachowuje wymowę i rytm wybranego głosu. 0% wyłącza efekt po zapisaniu.")
                     Slider(value=amount, onValueChange={ amount=it }, valueRange=0f..100f, enabled=!busy)
                     Checkbox(checked=agreed, onCheckedChange={ agreed=it }, enabled=!busy)
-                    Text("Mam zgodę na użycie nagrań tego profilu.")
+                    Text("Profil Chatterbox zawiera tylko moje rzeczywiste nagrania. Użyj ich i wektora mówcy.")
                     OutlinedButton(enabled=!busy && (agreed || amount.toInt()==0), onClick={
                         val value = amount.toInt()
                         busy=true
                         scope.launch {
                             try {
-                                val hash = if (value==0) null else withContext(Dispatchers.IO) {
-                                    LocalPolishVoice.withSource(context,slot) { PiperLibrary.sourceHash(it) }
-                                }
-                                prefs.edit().putInt(key,value).putString("$key:source",hash).apply()
+                                val result = if (value==0) null else PiperTone.calibrate(context,slot)
+                                prefs.edit().putInt(key,value).putString("$key:source",result?.first)
+                                    .putString("$key:scores",result?.second).apply()
                                 status="Zapisano dopasowanie dla $voice • $value%"
                             } catch (e: CancellationException) { throw e }
                             catch (e: Exception) { status=e.message ?: "Błąd profilu" }

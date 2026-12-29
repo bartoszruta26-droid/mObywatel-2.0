@@ -17,8 +17,7 @@ import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-private suspend fun exportTraining(c: Context, uri: Uri, style: ReaderStyle, q: PiperQuality,
-    prompts: List<String>, progress: suspend (String) -> Unit): String = withContext(Dispatchers.IO) {
+private suspend fun exportTraining(c: Context, uri: Uri, style: ReaderStyle, q: PiperQuality): String = withContext(Dispatchers.IO) {
     val source = LocalPolishVoice.withSource(c, style.slot) { it }
     val clips = VoiceTakes.unpack(source)
     val wave = File.createTempFile("piper-", ".wav", c.cacheDir)
@@ -39,20 +38,12 @@ private suspend fun exportTraining(c: Context, uri: Uri, style: ReaderStyle, q: 
                 writeVoiceWave(take, wave)
                 record("real-$index.wav")
             }
-            LocalPolishVoice.Session(allowBenchmark = false).use { session ->
-                prompts.forEachIndexed { index, text ->
-                    ensureActive()
-                    progress("Chatterbox • zdanie ${index+1} z ${prompts.size}")
-                    LocalPolishVoice.render(c, text, wave, session, style = style)
-                    record("synthetic-$index.wav")
-                }
-            }
             val hash = PiperLibrary.sourceHash(source)
             check(LocalPolishVoice.withSource(c, style.slot) { PiperLibrary.sourceHash(it) } == hash) {
                 "Profil zmienił się w czasie eksportu"
             }
             val job = JSONObject().put("version", 1).put("quality", q.name).put("source", hash)
-                .put("real", clips.size).put("prompts", org.json.JSONArray(prompts))
+                .put("real", clips.size).put("prompts", org.json.JSONArray())
             zip.putNextEntry(ZipEntry("job.json"))
             zip.write(job.toString().toByteArray())
             zip.closeEntry()
@@ -61,7 +52,7 @@ private suspend fun exportTraining(c: Context, uri: Uri, style: ReaderStyle, q: 
         checkNotNull(c.contentResolver.openOutputStream(uri,"wt")).use { out ->
             cache.inputStream().use { it.copyTo(out) }
         }
-        "Zapisano ${clips.size} próbek i ${prompts.size} zdań syntetycznych • ${samples/24000} s. Przenieś pakiet do trenera na komputerze."
+        "Zapisano ${clips.size} próbek • ${samples/24000} s. Przenieś pakiet do trenera na komputerze."
     } finally { wave.delete(); cache.delete() }
 }
 
@@ -105,12 +96,10 @@ internal fun PiperPanel(style: ReaderStyle, consent: Boolean, shared: Boolean,
     val slot = style.slot
     var expanded by remember { mutableStateOf(false) }
     var quality by remember(slot) { mutableStateOf(PiperLibrary.selected(c, slot) ?: PiperQuality.MEDIUM) }
-    var prompt by remember(slot) { mutableStateOf("") }
     var status by remember(slot) { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
     var confirmed by remember(slot,consent) { mutableStateOf(false) }
     val usable = consent && !busy && !shared && LocalPolishVoice.hasVoice(c,slot)
-    val prompts = prompt.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.distinct().toList()
     fun launchTask(block: suspend () -> String) {
         if (!usable || job != null) return
         setBusy(true)
@@ -124,7 +113,7 @@ internal fun PiperPanel(style: ReaderStyle, consent: Boolean, shared: Boolean,
     }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null && confirmed) launchTask {
-            exportTraining(c, uri, style, quality, prompts) { withContext(Dispatchers.Main) { status = it } }
+            exportTraining(c, uri, style, quality)
         }
     }
     val install = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -141,18 +130,9 @@ internal fun PiperPanel(style: ReaderStyle, consent: Boolean, shared: Boolean,
     if (!busy) ReaderChoice("Jakość", quality.name, PiperQuality.entries.associate {
         it.name to "${it.name} • ${it.hz} Hz" }) { quality = PiperQuality.valueOf(it) }
     Text("High ma większy model niż Medium. Zacznij od kilku godzin nagrań. Same próbki profilu wystarczą do próby eksportu.")
-    OutlinedTextField(enabled = !busy, value = prompt, onValueChange = { if (it.length <= 12000) prompt = it },
-        label = { Text("Opcjonalne zdania Chatterbox, po jednym w wierszu") })
-    TextButton(enabled = !busy, onClick = {
-        prompt = listOf("Ścieżka wiodła przez łąkę aż do źródła.", "Proszę przeczytać następny rozdział.",
-            "Czy słyszysz szum deszczu za oknem?", "W żółtej filiżance wystygła herbata.",
-            "Pociąg przyjechał pięć minut wcześniej.", "Zimą dzieci jeżdżą na łyżwach.").joinToString("\n")
-    }) { Text("Wstaw przykładowe zdania") }
-    val valid = prompts.size <= 100 && prompts.all { it.length in 3..100 && '|' !in it }
-    if (!valid) Text("Do 100 zdań, każde 3–100 znaków bez pionowej kreski.")
-    Text("Pakiet zawiera prywatne nagrania z profilu. Zapisuj go tylko w zaufanym miejscu. Dodatkowe zdania mogą generować się wiele minut.")
+    Text("Dostrajanie wykorzystuje zapisany wektor Chatterbox i rzeczywiste nagrania. Eksport na komputer obejmuje tylko nagrania.")
     Checkbox(checked = confirmed, enabled = usable, onCheckedChange = { confirmed = it })
-    Text("Mam zgodę na eksport nagrań i trening tego głosu.")
+    Text("Potwierdzam, że profil zawiera wyłącznie moje rzeczywiste nagrania.")
     if (quality == PiperQuality.MEDIUM && !PiperLibrary.installed(c,slot,quality)) {
         var url by remember { mutableStateOf("") }
         var digest by remember { mutableStateOf("") }
@@ -167,8 +147,8 @@ internal fun PiperPanel(style: ReaderStyle, consent: Boolean, shared: Boolean,
             }
         }) { Text("Pobierz bazę i dostrój na tablecie") }
     }
-    OutlinedButton(enabled = usable && confirmed && valid, onClick = { export.launch("piper-${slot+1}-$quality.zip") }) {
-        Text("Eksportuj próbki i wygeneruj ${prompts.size} zdań")
+    OutlinedButton(enabled = usable && confirmed, onClick = { export.launch("piper-${slot+1}-$quality.zip") }) {
+        Text("Eksportuj tylko nagrania")
     }
     OutlinedButton(enabled = usable, onClick = { install.launch(arrayOf("application/zip","application/octet-stream")) }) {
         Text("Zainstaluj zaufany pakiet z trenera")

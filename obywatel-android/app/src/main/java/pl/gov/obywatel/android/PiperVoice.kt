@@ -173,9 +173,14 @@ internal object PiperLibrary {
                 check(File(tmp,"base.zip").delete())
                 require(q == PiperQuality.MEDIUM && config.has("mobile_channels") && !config.has("mobile_gains"))
                 val bytes = LocalPolishVoice.withSource(c,slot) { it }
+                val speaker = LocalPolishVoice.speakerTarget(c,slot,bytes)
+                val clips = PiperTone.clips(bytes)
+                val scores = LocalPolishVoice.scoreClips(c,speaker,clips)
+                val candidates = mutableListOf<FloatArray>()
+                val outputs = mutableListOf<FloatArray>()
                 PiperVoice(tmp,q).use { voice ->
                     val decoder = requireNotNull(voice.decoder)
-                    val refs = VoiceTakes.unpack(bytes).map { clip ->
+                    val refs = clips.map { clip ->
                         val ref = FloatArray(clip.size * 22050 / 24000) { i ->
                             val pos = i * 24000.0 / 22050
                             val a = pos.toInt()
@@ -183,7 +188,7 @@ internal object PiperLibrary {
                         }
                         decoder.features(ref)
                     }
-                    val target = DoubleArray(refs.first().size) { k -> refs.map { it[k] }.average() }
+                    val target = PiperTone.weighted(refs,scores)
                     for (phrase in listOf("Pójdziemy dziś na spacer.", "Ciepły wiatr porusza liśćmi.", "Jutro rano zaczynamy.")) {
                         ensureActive()
                         val x = voice.raw(phrase)
@@ -192,10 +197,22 @@ internal object PiperLibrary {
                             decoder.step(x,target)
                         }
                     }
-                    config.put("mobile_gains",org.json.JSONArray(decoder.gains.map { it.toDouble() }))
-                    config.put("reader_source",sourceHash(bytes))
-                    File(tmp,"voice.onnx.json").writeText(config.toString())
+                    // Same held-out latent signal for all candidates. Never added to training data.
+                    val probe = voice.raw("Wczoraj po południu spotkaliśmy się w parku.")
+                    for (scale in listOf(0f,.5f,1f)) {
+                        val gains = FloatArray(decoder.gains.size) { 1f+scale*(decoder.gains[it]-1f) }
+                        candidates.add(gains)
+                        outputs.add(piperResample(MobileDecoder(gains).render(probe),q.hz).let { it.copyOf(min(it.size,240000)) })
+                    }
                 }
+                val similarity = LocalPolishVoice.scoreClips(c,speaker,outputs)
+                val best = similarity.indices.maxBy { similarity[it] }
+                check(best != 0 && similarity[best] > similarity[0]) {
+                    "Dostrojenie nie poprawiło podobieństwa na frazie kontrolnej. Nie zapisano modelu."
+                }
+                config.put("mobile_gains",org.json.JSONArray(candidates[best].map { it.toDouble() }))
+                config.put("reader_source",sourceHash(bytes))
+                File(tmp,"voice.onnx.json").writeText(config.toString())
             }
             ensureActive()
             val hash = config.getString("reader_source")
