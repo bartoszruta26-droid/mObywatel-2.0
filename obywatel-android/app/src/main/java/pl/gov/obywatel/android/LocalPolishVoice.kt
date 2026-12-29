@@ -402,6 +402,8 @@ internal object LocalPolishVoice {
                         floats(FloatArray(0), 1, 16, 0, 64).use { empty ->
                             val limit = if (progress == null) 500 else PROBE_STEPS
                             val inputs = HashMap<String, OnnxTensor>(64)
+                            val embedInputs = HashMap<String, OnnxTensor>(4)
+                            embedInputs["exaggeration"] = strength
                             for (step in 0 until limit) {
                                 progress?.invoke("Generowanie mowy • krok ${step + 1} z maks. $limit")
                                 currentCoroutineContext().ensureActive()
@@ -409,8 +411,9 @@ internal object LocalPolishVoice {
                                 val positions = if (step > 0) longArrayOf(step.toLong())
                                     else LongArray(input.size) { if (input[it] >= 6561L) 0L else it - 1L }
                                 val vector = longs(input).use { ids -> longs(positions).use { pos ->
-                                    embed.run(mapOf("input_ids" to ids, "position_ids" to pos,
-                                        "exaggeration" to strength), options).use { it.tensor(0).samples() }
+                                    embedInputs["input_ids"] = ids
+                                    embedInputs["position_ids"] = pos
+                                    embed.run(embedInputs, options).use { it.tensor(0).samples() }
                                 } }
                                 val values = if (step == 0) encoded.tensor(0).samples() + vector else vector
                                 val count = values.size / width.toInt()
