@@ -472,7 +472,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 currentCoroutineContext().ensureActive()
                 val skipKey = stockKey()+"-skip-"+backend
                 val skip = pref(c).getString(skipKey,null)
-                if (skip != null && backend != "CPU") {
+                if (quick && skip != null && backend != "CPU") {
                     notes.add("$backend • pominięto po wcześniejszym teście: $skip")
                     continue
                 }
@@ -502,6 +502,8 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                             if (samples.size == trials) {
                                 val median = samples.sorted()[trials/2]
                                 results.add(Triple(backend,workers,median))
+                                // A successful explicit retest supersedes an earlier graph failure.
+                                pref(c).edit().remove(skipKey).apply()
                                 notes.add("$backend ($workers): mediana RTF " +
                                     java.lang.String.format(java.util.Locale.ROOT, "%.2f", median) +
                                     ", start ${cold} ms • ${first.second}")
