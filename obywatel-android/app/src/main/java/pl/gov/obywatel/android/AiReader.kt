@@ -418,7 +418,9 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 }) { Text("Usuń próbkę i modele Piper tego profilu") }
                 if (status.isNotBlank()) Text(status)
                 if (importReport.isNotBlank()) Text(importReport)
-                PiperPanel(style, consent, systemVoice, busy || saving, { busy = it })
+                PiperColorPanel(style.slot, consent, busy || saving, systemVoice, engines, refresh) { refresh++ }
+                if (PiperSource.read(context, style.slot) == null)
+                    PiperPanel(style, consent, systemVoice, busy || saving, { busy = it })
                 val readyForTest = LocalPolishVoice.ready(context)
                 if (!readyForTest && !busy && importReport.isBlank()) Text(if (!LocalPolishVoice.installed(context, activeGraph)) "Brak plików wybranego modelu" else "Brak próbki w wybranym profilu")
                 else if (!consent) Text("Potwierdź zgodę, aby uruchomić test")

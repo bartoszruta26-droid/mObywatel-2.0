@@ -134,7 +134,7 @@ internal fun PiperPanel(style: ReaderStyle, consent: Boolean, shared: Boolean,
         }
     }
     val active = PiperLibrary.selected(c,slot)
-    TextButton(onClick = { expanded = !expanded }) { Text("Utwórz szybki głos Piper") }
+    TextButton(onClick = { expanded = !expanded }) { Text("Opcjonalny trening Piper na komputerze") }
     Text("Profil ${slot+1} • " + (active?.let { "Piper $it" } ?: "Chatterbox"))
     if (!expanded) return
     Text("Trening odbywa się na komputerze. Po imporcie model działa offline. Przy zmianach wyłącz udostępnianie głosu Androidowi i potwierdź zgodę powyżej.")
@@ -172,4 +172,50 @@ internal fun PiperPanel(style: ReaderStyle, consent: Boolean, shared: Boolean,
     } }) { Text("Wróć do Chatterbox") }
     if (job != null) TextButton(onClick = { job?.cancel() }) { Text("Przerwij pracę Pipera") }
     if (status.isNotBlank()) Text(status)
+}
+
+@Composable
+internal fun PiperColorPanel(slot: Int, consent: Boolean, busy: Boolean, shared: Boolean,
+    engines: Map<String, String>, refresh: Int, update: () -> Unit) {
+    val c = LocalContext.current
+    if (!LocalPolishVoice.hasVoice(c, slot)) return
+    val current = PiperSource.read(c, slot)
+    var engine by remember(slot, current) { mutableStateOf(current?.engine.orEmpty()) }
+    var voices by remember(engine, refresh) { mutableStateOf(emptyMap<String, String>()) }
+    var name by remember(slot, current, engine) { mutableStateOf(current?.takeIf { it.engine == engine }?.voice.orEmpty()) }
+    val external = engines.filterKeys { it != c.packageName }
+    LaunchedEffect(engine, refresh, external) {
+        if (engine in external) {
+            try {
+                c.withSpeech(engine) { speech ->
+                    voices = speech.localVoices().filter { it.locale.language == "pl" }.associate { it.name to it.name }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { voices = emptyMap() }
+        }
+    }
+    Text("Piper z barwą profilu ${slot + 1} • eksperymentalnie")
+    Text("Wybierz silnik Androida z głosem Piper offline. Do silnika trafi tekst. Chatterbox użyje nagrań i wektora tego profilu do zmiany barwy na urządzeniu.")
+    if (current != null) Text("Aktywny głos bazowy • ${current.voice} (${current.engine})")
+    if (shared) {
+        Text("Aby zmienić przypisanie, wyłącz udostępnianie głosu Androidowi.")
+        return
+    }
+    ReaderChoice("Silnik dla profilu", engine, mapOf("" to "Wybierz silnik") + external) { engine = it }
+    if (voices.isNotEmpty()) {
+        ReaderChoice("Polski głos bazowy", name, mapOf("" to "Wybierz głos") + voices) { name = it }
+    } else Text("W silniku obsługującym Piper pobierz polski głos, a następnie odśwież listę. Android pokazuje też inne głosy offline.")
+    TextButton(enabled = !busy, onClick = update) { Text("Odśwież silniki i głosy") }
+    OutlinedButton(enabled = !busy && consent && engine in external && name in voices, onClick = {
+        PiperLibrary.select(c, slot, null)
+        PiperSource.save(c, slot, PiperSource(engine, name))
+        update()
+    }) { Text("Zastosuj barwę profilu do głosu bazowego") }
+    if (current != null) {
+        Text("Wybierz język polski i „Odsłuchaj wybrany głos”. Test Chatterbox sprawdza sam klon.")
+        TextButton(enabled = !busy, onClick = {
+            PiperSource.save(c, slot, null)
+            update()
+        }) { Text("Wyłącz zmianę barwy i wróć do Chatterbox") }
+    }
 }

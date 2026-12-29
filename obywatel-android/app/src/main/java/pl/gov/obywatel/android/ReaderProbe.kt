@@ -86,11 +86,16 @@ internal data class ReaderWave(val rate: Int, val bits: Int, val channels: Int, 
         }
 
         // Bounded PCM path for devices without the native FFmpeg libraries.
-        fun reference(file: File): FloatArray {
+        fun reference(file: File): FloatArray = reference(file, false)
+
+        fun reference(file: File, piper: Boolean): FloatArray {
             val (wav, offset) = header(file)
             require(wav.rate in 8000..192000)
-            val frames = minOf(wav.frames, wav.rate * 20L).toInt()
-            require(frames >= wav.rate * 3) { "WAV ma mniej niż 3 sekundy" }
+            if (piper) require(wav.frames in 1L..wav.rate * 60L && file.length() <= 32000000L) {
+                "Zbyt długi lub pusty fragment Piper. Podziel tekst na zdania."
+            }
+            val frames = if (piper) wav.frames.toInt() else minOf(wav.frames, wav.rate * 20L).toInt()
+            require(piper || frames >= wav.rate * 3) { "WAV ma mniej niż 3 sekundy" }
             val raw = ByteArray(frames * wav.channels * (wav.bits / 8))
             RandomAccessFile(file, "r").use { it.seek(offset); it.readFully(raw) }
             val data = java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN)

@@ -338,6 +338,7 @@ internal object LocalPolishVoice {
                     check(PiperQuality.entries.none { PiperLibrary.installed(c, slot, it) }) { "Profil zawiera modele Piper. Wybierz pusty profil lub świadomie usuń dotychczasowy głos." }
                     VoiceProfileStore.erase(profile(c, slot))
                     check(stage.renameTo(sample(c, slot))) { "Nie udało się zapisać profilu głosu" }
+                    PiperSource.save(c, slot, null)
                     revisions[slot]++
                     check(originals(c, slot).deleteRecursively() && pending.renameTo(originals(c, slot))) {
                         "Zapisano próbkę, ale zabrakło miejsca na nagrania"
@@ -581,6 +582,15 @@ internal object LocalPolishVoice {
 
     suspend fun readSelected(c: Context, text: String, output: File, session: Session,
         language: String, graph: String, style: ReaderStyle) {
+        val source = PiperSource.read(c, style.slot)
+        if (source != null) {
+            check(language == "pl") { "Konwersja Piper wymaga języka polskiego" }
+            check(hasVoice(c, style.slot)) { "Brak nagrań w profilu" }
+            val start = android.os.SystemClock.elapsedRealtime()
+            val audio = source.audio(c, text)
+            renderCore(c, text, output, session, language, graph, style, null, null, audio, start, source)
+            return
+        }
         val q = PiperLibrary.selected(c, style.slot)
         if (q == null) {
             render(c, text, output, session, language, graph, style)
@@ -810,7 +820,13 @@ internal object LocalPolishVoice {
         return tokens.copyOfRange(1, tokenCount)
     }
 
-    suspend fun render(c: Context, text: String, output: File, session: Session, language: String = "pl", graph: String = active(c), style: ReaderStyle = c.readerStyle(), options: OrtSession.RunOptions? = null, progress: ((String) -> Unit)? = null) = withContext(Dispatchers.Default) {
+    suspend fun render(c: Context, text: String, output: File, session: Session, language: String = "pl", graph: String = active(c), style: ReaderStyle = c.readerStyle(), options: OrtSession.RunOptions? = null, progress: ((String) -> Unit)? = null) =
+        renderCore(c, text, output, session, language, graph, style, options, progress)
+
+    private suspend fun renderCore(c: Context, text: String, output: File, session: Session,
+        language: String, graph: String, style: ReaderStyle, options: OrtSession.RunOptions?,
+        progress: ((String) -> Unit)?, audio: FloatArray? = null, sourceStart: Long? = null,
+        binding: PiperSource? = null) = withContext(Dispatchers.Default) {
         progress?.invoke("Oczekiwanie na dostęp do lektora")
         lock.withLock {
             val started = android.os.SystemClock.elapsedRealtime()
@@ -818,7 +834,11 @@ internal object LocalPolishVoice {
             check(sample(c, style.slot).isFile) { "Wybierz próbkę głosu" }
             val memory = android.app.ActivityManager.MemoryInfo()
             val manager = c.getSystemService(android.app.ActivityManager::class.java)
-            val minimum = readerRamMinimum(graph)
+            if (audio != null) {
+                check(binding == PiperSource.read(c, style.slot)) { "Zmieniono profil podczas odczytu" }
+                session.cool()
+            }
+            val minimum = readerRamMinimum(if (audio == null) graph else "language_model_q4")
             for (attempt in 0..8) {
                 manager.getMemoryInfo(memory)
                 if (!memory.lowMemory && memory.availMem > minimum) break
@@ -829,8 +849,7 @@ internal object LocalPolishVoice {
                 progress?.invoke("$detail • czekam ${8 - attempt} s")
                 delay(1000)
             }
-            val tokenizer = session.tokenizer ?: JSONObject(asset(c, "tokenizer.json").readText()).also { session.tokenizer = it }
-            val ids = tokenize(tokenizer, text, language)
+
             val trace = mutableListOf<String>()
             val selected = if (style.backend == "AUTO" && memory.availMem < minimum + 1000000000L) style.copy(backend = "CPU")
             else if (style.backend in QnnHtp.backends || style.backend in listOf("PAD", "NNAPI", "AUTO")) {
@@ -917,6 +936,51 @@ internal object LocalPolishVoice {
                 val prefix = LongArray(prompt.remaining()).also { prompt.get(it) }
                 val generationStart = now()
                 trace.add("profil ${generationStart - profileStart} ms")
+                if (audio != null) {
+                    val worker = currentCoroutineContext()
+                    memoryCheckpoint("przed analizą Piper")
+                    // Keep the real target tensors. Only discrete content tokens come from Piper.
+                    val parts = voiceStage(c, "speech_encoder", selected, trace, false, false) { encoder ->
+                        piperWindows(audio).map { range ->
+                            worker.ensureActive()
+                            val size = range.last - range.first + 1
+                            val clip = FloatArray(maxOf(size, 72000))
+                            audio.copyInto(clip, 0, range.first, range.last + 1)
+                            floats(clip, 1L, clip.size.toLong()).use { input ->
+                                encoder.run(mapOf("audio_values" to input)).use { result ->
+                                    val buf = result.tensor(1).longBuffer
+                                    LongArray(piperTokenCount(size, clip.size, buf.remaining())).also { buf.get(it) }
+                                }
+                            }
+                        }
+                    }
+                    worker.ensureActive()
+                    memoryCheckpoint("przed konwersją barwy")
+                    val wave = voiceStage(c, "conditional_decoder", selected, trace, false, false) { decoder ->
+                        val chunks = parts.map { tokens ->
+                            worker.ensureActive()
+                            longs(prefix + tokens).use { speech ->
+                                decoder.run(mapOf("speech_tokens" to speech, "speaker_embeddings" to ref.tensor(2),
+                                    "speaker_features" to ref.tensor(3))).use { it.tensor(0).samples() }
+                            }
+                        }
+                        val pcm = FloatArray(chunks.sumOf { it.size })
+                        var offset = 0
+                        for (chunk in chunks) {
+                            chunk.copyInto(pcm, offset)
+                            offset += chunk.size
+                        }
+                        pcm
+                    }
+                    worker.ensureActive()
+                    check(wave.hasReaderSignal()) { "Konwersja barwy zwróciła ciszę" }
+                    writeVoiceWave(wave, output)
+                    diagnostic.value = "Piper → Chatterbox • profil ${style.slot + 1} • " +
+                        trace.joinToString(", ") + " • " + synthesisReport(now() - (sourceStart ?: started), wave.size)
+                    return@withLock
+                }
+                val tokenizer = session.tokenizer ?: JSONObject(asset(c, "tokenizer.json").readText()).also { session.tokenizer = it }
+                val ids = tokenize(tokenizer, text, language)
                 memoryCheckpoint("przed generacją")
                 val generationRetryKey = "XNNPACK-generation-$graph"
                 val generationCoolingDown = android.os.SystemClock.elapsedRealtime() <

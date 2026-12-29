@@ -112,6 +112,7 @@ internal object PiperLibrary {
     fun select(c: Context, slot: Int, q: PiperQuality?) {
         check(!SystemReader.enabled(c)) { "Najpierw wyłącz głos systemowy" }
         require(q == null || installed(c, slot, q))
+        PiperSource.save(c, slot, null)
         prefs(c).edit().putString("piper-$slot", q?.name).apply()
     }
 
