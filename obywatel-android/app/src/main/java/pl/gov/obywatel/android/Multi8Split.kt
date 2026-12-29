@@ -51,7 +51,10 @@ internal object Multi8Split {
         val dir = File(cache,"multi8-split-2221920b-v1")
         val first = File(dir,"front.onnx")
         val last = File(dir,"decoder.onnx")
-        if (first.length()==69872498L && last.length()==58404358L) return first to last
+        // A same-size damaged cache can otherwise reach QNN/NNAPI graph finalization.
+        if (first.length()==69872498L && last.length()==58404358L &&
+            first.matches("089345121d8d5cf611f1772b64cdef64609fef3293fc00e7be67cad8ebaf608c") &&
+            last.matches("00fb2f3b12ba9ed53992e0fe163b783ee747a90ba6ce20b6a3c6337d3ebdba90")) return first to last
         check(cache.usableSpace > 200000000L) { "Brak miejsca na tymczasowy dekoder Multi8" }
         check(source.matches("2221920b0d7b2d0730eb2d28ab1c3374ef84321b18c4cf2b54420076add02eb4"))
         val stage = File(cache,"multi8-stage-"+java.util.UUID.randomUUID())
