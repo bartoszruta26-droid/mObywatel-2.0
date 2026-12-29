@@ -592,9 +592,31 @@ private fun VoiceProbe(style: ReaderStyle, language: String, enabled: Boolean, b
     val scope = rememberCoroutineScope()
     var probe by remember { mutableStateOf<Job?>(null) }
     var report by remember(style.slot, language) { mutableStateOf("") }
+    var seconds by remember { mutableStateOf(0) }
+    LaunchedEffect(probe) {
+        val start = android.os.SystemClock.elapsedRealtime()
+        while (probe != null) {
+            seconds = ((android.os.SystemClock.elapsedRealtime() - start) / 1000).toInt()
+            delay(500)
+        }
+    }
     if (probe == null) {
+        TextButton(enabled = enabled, onClick = {
+            busy(true)
+            seconds = 0
+            report = "Odtwarzanie zapisanego nagrania"
+            probe = scope.launch {
+                try {
+                    LocalPolishVoice.playReference(context, style.slot)
+                    report = "Odtworzono próbkę źródłową bez syntezy"
+                } catch (e: CancellationException) { report = "Odsłuch przerwany"; throw e }
+                catch (e: Exception) { report = e.message ?: "Błąd odsłuchu" }
+                finally { busy(false); probe = null }
+            }
+        }) { Text("Odsłuchaj oryginalną próbkę bez AI") }
         OutlinedButton(enabled = enabled, onClick = {
             busy(true)
+            seconds = 0
             probe = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 try { report = context.readerProbe(style, language) { report = it } }
                 catch (e: CancellationException) { report = "Test przerwany"; throw e }
@@ -603,7 +625,10 @@ private fun VoiceProbe(style: ReaderStyle, language: String, enabled: Boolean, b
                 finally { busy(false); probe = null }
             }.takeIf { it.isActive }
         }) { Text("Test Chatterbox • odtwórz głos") }
-    } else TextButton(onClick = { probe?.cancel() }) { Text("Przerwij test") }
+    } else {
+        Text("Czas • $seconds s")
+        TextButton(onClick = { report = "Przerywanie…"; probe?.cancel() }) { Text("Przerwij test") }
+    }
     if (report.isNotBlank()) Text(report)
-    Text("Test odtwarza jedno zdanie w 24 kHz, następnie sprawdza konwersję do 96 kHz i usuwa pliki. Android może zmienić częstotliwość na wyjściu.")
+    Text("Krótki test CPU • jedno słowo, maks. 48 kroków. Po 90 s aplikacja żąda przerwania syntezy. Ładowanie modelu może potrwać dłużej. Po odsłuchu 24 kHz sprawdzana jest konwersja do 96 kHz.")
 }

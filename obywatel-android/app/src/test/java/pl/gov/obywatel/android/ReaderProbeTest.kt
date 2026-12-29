@@ -7,8 +7,31 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.*
 import org.junit.Test
+import kotlinx.coroutines.*
 
 class ReaderProbeTest {
+    @Test fun probeTimeoutRequestsNativeStopAndWaitsForCleanup() = runBlocking {
+        val stopped = java.util.concurrent.CountDownLatch(1)
+        val complete = runReaderProbe(150, { stopped.countDown() }) {
+            withContext(Dispatchers.Default) {
+                check(stopped.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            }
+        }
+        assertFalse(complete)
+        assertEquals(0L, stopped.count)
+        assertTrue(runReaderProbe(5000, {}) {})
+    }
+
+    @Test fun previewWritesMonoSourceWithoutNativeCode() {
+        val file = File.createTempFile("voice", ".wav")
+        try {
+            val pcm = FloatArray(72000) { if (it % 2 == 0) 0.3f else -0.3f }
+            writeVoiceWave(pcm, file)
+            assertEquals(ReaderWave(24000, 16, 1, 72000L), ReaderWave.read(file))
+            assertTrue(ReaderWave.reference(file).hasReaderSignal())
+        } finally { file.delete() }
+    }
+
     @Test fun importsPcmWithStereoAndDifferentRatesWithoutNativeLibraries() {
         val tmp = File.createTempFile("voice", ".wav")
         try {

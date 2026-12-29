@@ -304,23 +304,41 @@ internal object LocalPolishVoice {
         return open(c, graph, style.copy(backend = "CPU")).use(run)
     }
 
-    private suspend fun generate(c: Context, encoded: OrtSession.Result, text: LongArray, graph: String, style: ReaderStyle): LongArray {
+    suspend fun playReference(c: Context, slot: Int) {
+        val file = File.createTempFile("voice-preview-", ".wav", c.cacheDir)
+        try {
+            withContext(Dispatchers.IO) {
+                val pcm = ByteBuffer.wrap(sample(c, slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+                val wave = FloatArray(pcm.remaining())
+                pcm.get(wave)
+                check(wave.hasReaderSignal()) { "Zapisana próbka zawiera ciszę" }
+                writeVoiceWave(wave, file)
+            }
+            StudioPlayback().playFile(file) {}
+        } finally { file.delete() }
+    }
+
+    private suspend fun generate(c: Context, encoded: OrtSession.Result, text: LongArray, graph: String, style: ReaderStyle, options: OrtSession.RunOptions?, progress: ((String) -> Unit)?): LongArray {
         val tokens = mutableListOf(6561L)
         var previous: OrtSession.Result? = null
         var length = 0
         try {
+            progress?.invoke("Wczytywanie osadzeń tekstu")
             open(c, "embed_tokens", style).use { embed ->
+                progress?.invoke("Wczytywanie modelu językowego")
                 open(c, graph, style).use { model ->
                     floats(floatArrayOf(style.emotion), 1).use { strength ->
                         floats(FloatArray(0), 1, 16, 0, 64).use { empty ->
-                            for (step in 0 until 500) {
+                            val limit = if (progress == null) 500 else PROBE_STEPS
+                            for (step in 0 until limit) {
+                                progress?.invoke("Generowanie mowy • krok ${step + 1} z maks. $limit")
                                 currentCoroutineContext().ensureActive()
                                 val input = if (step == 0) text else longArrayOf(tokens.last())
                                 val positions = if (step > 0) longArrayOf(step.toLong())
                                     else LongArray(input.size) { if (input[it] >= 6561L) 0L else it - 1L }
                                 val vector = longs(input).use { ids -> longs(positions).use { pos ->
                                     embed.run(mapOf("input_ids" to ids, "position_ids" to pos,
-                                        "exaggeration" to strength)).use { it.tensor(0).samples() }
+                                        "exaggeration" to strength), options).use { it.tensor(0).samples() }
                                 } }
                                 val values = if (step == 0) encoded.tensor(0).samples() + vector else vector
                                 val width = encoded.tensor(0).info.shape.last()
@@ -333,7 +351,7 @@ internal object LocalPolishVoice {
                                             val kind = if (i % 2 == 0) "key" else "value"
                                             inputs["past_key_values.${i/2}.$kind"] = previous?.tensor(i+1) ?: empty
                                         }
-                                        model.run(inputs)
+                                        model.run(inputs, options)
                                     }
                                 }
                                 previous?.close()
@@ -359,7 +377,8 @@ internal object LocalPolishVoice {
         return tokens.drop(1).toLongArray()
     }
 
-    suspend fun render(c: Context, text: String, output: File, session: Session, language: String = "pl", graph: String = active(c), style: ReaderStyle = c.readerStyle()) = withContext(Dispatchers.Default) {
+    suspend fun render(c: Context, text: String, output: File, session: Session, language: String = "pl", graph: String = active(c), style: ReaderStyle = c.readerStyle(), options: OrtSession.RunOptions? = null, progress: ((String) -> Unit)? = null) = withContext(Dispatchers.Default) {
+        progress?.invoke("Oczekiwanie na dostęp do lektora")
         lock.withLock {
             val started = android.os.SystemClock.elapsedRealtime()
             check(installed(c, graph)) { "Najpierw pobierz modele Chatterbox" }
@@ -378,11 +397,12 @@ internal object LocalPolishVoice {
                 style.copy(backend = if (allow) style.backend else "CPU",
                     threads = if ((state.thermal ?: 0) >= 3) minOf(2, style.threads) else style.threads)
             } else style
+            progress?.invoke("Analiza próbki głosu • CPU")
             val ref = session.speakers.acquire(style.slot, revisions[style.slot]) {
                 val pcm = ByteBuffer.wrap(sample(c, style.slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
                 voiceStage(c, "speech_encoder", selected, trace) { encoder ->
                     OnnxTensor.createTensor(env, pcm.duplicate(), longArrayOf(1, pcm.remaining().toLong())).use {
-                        encoder.run(mapOf("audio_values" to it))
+                        encoder.run(mapOf("audio_values" to it), options)
                     }
                 }
             }
@@ -390,21 +410,17 @@ internal object LocalPolishVoice {
             run {
                 val prompt = ref.tensor(1).longBuffer
                 val prefix = LongArray(prompt.remaining()).also { prompt.get(it) }
-                val generated = generate(c, ref, ids, graph, selected)
+                val generated = generate(c, ref, ids, graph, selected, options, progress)
                 ensureActive()
+                progress?.invoke("Dekodowanie dźwięku • ${generated.size} tokenów")
                 val wave = voiceStage(c, "conditional_decoder", selected, trace) { decoder ->
                     longs(prefix + generated).use { speech ->
                         decoder.run(mapOf("speech_tokens" to speech, "speaker_embeddings" to ref.tensor(2),
-                            "speaker_features" to ref.tensor(3))).use { it.tensor(0).samples() }
+                            "speaker_features" to ref.tensor(3)), options).use { it.tensor(0).samples() }
                     }
                 }
                 check(wave.hasReaderSignal()) { "Dekoder Chatterbox zwrócił ciszę lub błędny sygnał" }
-                val bytes = ByteBuffer.allocate(44 + wave.size * 2).order(ByteOrder.LITTLE_ENDIAN)
-                bytes.put("RIFF".toByteArray()).putInt(bytes.capacity()-8).put("WAVEfmt ".toByteArray())
-                    .putInt(16).putShort(1).putShort(1).putInt(24000).putInt(48000).putShort(2).putShort(16)
-                    .put("data".toByteArray()).putInt(wave.size * 2)
-                wave.forEach { bytes.putShort((it.coerceIn(-1f, 1f) * 32767).toInt().toShort()) }
-                output.writeBytes(bytes.array())
+                writeVoiceWave(wave, output)
                 diagnostic.value = models.getValue(graph).substringBefore(" •") + " • " + language +
                     " • " + trace.joinToString(", ") + " • " + synthesisReport(android.os.SystemClock.elapsedRealtime() - started, wave.size)
             }

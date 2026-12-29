@@ -5,6 +5,9 @@ package pl.gov.obywatel.android
 import android.content.Context
 import android.os.SystemClock
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import ai.onnxruntime.OrtSession
 import java.io.RandomAccessFile
 import java.util.UUID
 import java.util.Locale
@@ -122,6 +125,36 @@ internal data class ReaderWave(val rate: Int, val bits: Int, val channels: Int, 
     }
 }
 
+internal const val PROBE_STEPS = 48
+
+internal fun writeVoiceWave(wave: FloatArray, output: File) {
+    val bytes = ByteBuffer.allocate(44 + wave.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+    bytes.put("RIFF".toByteArray()).putInt(bytes.capacity()-8).put("WAVEfmt ".toByteArray())
+        .putInt(16).putShort(1).putShort(1).putInt(24000).putInt(48000).putShort(2).putShort(16)
+        .put("data".toByteArray()).putInt(wave.size * 2)
+    wave.forEach { bytes.putShort((it.coerceIn(-1f, 1f) * 32767).toInt().toShort()) }
+    output.writeBytes(bytes.array())
+}
+
+// Keep the termination handle alive until both the worker and the cancellation
+// observer have finished. ORT cannot interrupt native session construction.
+internal suspend fun runReaderProbe(limitMs: Long, stop: () -> Unit, work: suspend () -> Unit): Boolean =
+    withTimeoutOrNull(limitMs) {
+        coroutineScope {
+            val owner = currentCoroutineContext().job
+            val observer = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+                try { awaitCancellation() } finally { if (owner.isCancelled) runCatching { stop() } }
+            }
+            try {
+                work()
+                true
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                throw e
+            } finally { observer.cancel() }
+        }
+    } ?: false
+
 internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, progress: (String) -> Unit): String {
     check(LocalPolishVoice.ready(this)) { "Najpierw pobierz model i wybierz nagranie" }
     val session = LocalPolishVoice.Session()
@@ -131,15 +164,26 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, p
     val reports = mutableListOf<String>()
     try {
         val sentence = when (language) {
-            "en" -> "Hello! Can you hear my voice?"
-            "ru" -> "Добрый день! Вы слышите мой голос?"
-            else -> "Dzień dobry! Czy słyszysz mój głos?"
+            "en" -> "Hello!"
+            "ru" -> "Привет!"
+            else -> "Cześć!"
         }
         run {
             progress("Synteza Chatterbox • $language")
             val start = SystemClock.elapsedRealtime()
             val delivery = style.forPhrase(sentence)
-            LocalPolishVoice.render(this, sentence, raw, session, language, graph, delivery)
+            val app = this
+            var stage = "Start"
+            val completed = OrtSession.RunOptions().use { options ->
+                runReaderProbe(90000L, { options.setTerminate(true) }) {
+                    LocalPolishVoice.render(app, sentence, raw, session, language, graph,
+                        delivery.copy(backend = "CPU"), options) {
+                        stage = it
+                        progress(it)
+                    }
+                }
+            }
+            check(completed) { "Przekroczono 90 s • $stage • sprawdź wariant Q4 i wolną pamięć" }
             val elapsed = SystemClock.elapsedRealtime() - start
             val original = ReaderWave.read(raw)
             check(original.rate == 24000 && original.channels == 1)
