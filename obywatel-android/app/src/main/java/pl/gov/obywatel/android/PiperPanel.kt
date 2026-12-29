@@ -263,11 +263,11 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
         TextButton(enabled = usable, onClick = { launchTask {
             val file = File.createTempFile("multi8-", ".wav", c.cacheDir)
             try {
-                val wave = Multi8.audioNative(c, Multi8.PHRASE, sid.toInt(), style)
+                val (wave, report) = Multi8.preview(c, Multi8.PHRASE, sid.toInt(), style)
                 withContext(Dispatchers.IO) { writeVoiceWave(wave, file, Multi8.RATE) }
                 if (c.getSharedPreferences("reader_voice", 0).getBoolean("studio", true)) StudioPlayback().play(file) {}
                 else StudioPlayback().playFile(file) {}
-                "Odtworzono Multi8 #$sid bez zmiany barwy"
+                "Odtworzono Multi8 #$sid bez zmiany barwy • $report"
             } finally { file.delete() }
         } }) { Text("Odsłuchaj głos bazowy") }
         Text("Jednorazowa analiza DSP bez enkodera. Wybierz bazę i potwierdź zgodę na użycie próbek.")
@@ -297,7 +297,7 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
         OutlinedButton(enabled = usable && ((current.blend == null && !dsp) || consent), onClick = { launchTask {
             Multi8.benchmark(c, style) { status = it }
         } }) { Text("Porównaj akceleratory CPU / GPU / DSP / NPU") }
-        Text("Pomiar odbywa się na urządzeniu, może potrwać kilka minut; porównuje mediany RTF z trzech prób i zapisuje wybór dla AUTO. CPU i XNNPACK są sprawdzane przy 2, 3 i 4 wątkach.")
+        Text("Test porównuje mediany RTF dla trzech różnych zdań i zapisuje wybór dla AUTO. NNAPI_FIXED i GPU_FIXED dopasowują rozmiar wejścia do każdego zdania. Test może potrwać kilka minut. CPU i XNNPACK są sprawdzane przy 2, 3 i 4 wątkach.")
         c.getSharedPreferences("reader_voice",0).getString("multi8LastReport",null)?.let { Text("Ostatni pomiar • $it") }
         Text("Po dodaniu nagrań ponów dopasowanie. Zapisany głos działa bez enkodera.")
 

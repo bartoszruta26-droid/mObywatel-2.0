@@ -6,6 +6,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Multi8Test {
+    @Test fun exactInputSizesOnlyForSpecializedSessions() {
+        for (mode in listOf("CPU","XNNPACK","NNAPI","NNAPI_FP16","GPU","DSP","QNN")) {
+            assertNull(multi8FixedLength(mode) { error("unexpected phonemization") })
+        }
+        for (mode in listOf("NNAPI_FIXED","GPU_FIXED")) {
+            assertEquals(37, multi8FixedLength(mode) { 37 })
+            assertEquals(39, multi8FixedLength(mode) { 39 })
+            assertTrue(runCatching { multi8FixedLength(mode) { 0 } }.isFailure)
+        }
+        assertEquals(3, (1..3).map { multi8TrialText(it).length }.distinct().size)
+    }
+
     @Test fun longReadingPreservesOrderAndPauseBoundaries() {
         val sentences = List(1800) { "Zdanie $it." }
         for (mode in TtsReadingPlanner.modes.keys) {

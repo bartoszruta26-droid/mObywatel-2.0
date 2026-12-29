@@ -17,7 +17,7 @@ import java.util.UUID
 import java.util.zip.ZipInputStream
 import kotlin.math.*
 
-internal class Multi8 private constructor(private val folder: File, sid: Int = 0, weights: DoubleArray? = null, threads: Int = 4, private val backend: String = "CPU", cache: File = folder) : AutoCloseable {
+internal class Multi8 private constructor(private val folder: File, sid: Int = 0, weights: DoubleArray? = null, threads: Int = 4, private val backend: String = "CPU", cache: File = folder, private val fixedLength: Int? = null) : AutoCloseable {
     private val env = OrtEnvironment.getEnvironment()
     private val alphabet: Map<String, Long>
     private val model: OrtSession
@@ -32,16 +32,17 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         val json = JSONObject(File(folder, "voice.onnx.json").readText())
         require(json.getInt("num_speakers") == 8 && json.getJSONObject("audio").getInt("sample_rate") == 22050 &&
             json.getJSONObject("espeak").getString("voice") == "pl")
-        val ids = json.getJSONObject("phoneme_id_map")
-        alphabet = ids.keys().asSequence().associateWith { key ->
-            ids.getJSONArray(key).getLong(0).also { require(it in 0L..255L) }
-        }
+        alphabet = readAlphabet(json)
         val file = File(folder, "voice.onnx")
         model = try {
             OrtSession.SessionOptions().use { options ->
+                if (backend !in listOf("CPU", "XNNPACK")) {
+                    options.setSymbolicDimensionValue("batch_size", 1L)
+                    fixedLength?.let { options.setSymbolicDimensionValue("phonemes", it.toLong()) }
+                }
                 options.setIntraOpNumThreads(threads.coerceIn(1, 4))
                 options.setMemoryPatternOptimization(false)
-                when (backend) {
+                when (val device = backend.removeSuffix("_FIXED")) {
                     "XNNPACK" -> {
                         options.setIntraOpNumThreads(1)
                         options.addConfigEntry("session.intra_op.allow_spinning", "0")
@@ -49,7 +50,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     }
                     "NNAPI_FP16" -> options.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED, ai.onnxruntime.providers.NNAPIFlags.USE_FP16))
                     "NNAPI", "PAD" -> options.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED))
-                    in QnnHtp.backends -> QnnHtp.register(options, backend)
+                    in QnnHtp.backends -> QnnHtp.register(options, device)
                 }
                 probe?.let { check(it.mkdir()); options.enableProfiling(File(it, "run").path) }
                 if (weights != null) {
@@ -62,7 +63,17 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     table = tensor
                     options.addInitializer(name, tensor)
                 }
-                env.createSession(file.path, options)
+                env.createSession(file.path, options).also { session ->
+                    if (fixedLength != null) try {
+                        val shape = (session.inputInfo.getValue("input").info as TensorInfo).shape
+                        check(shape.contentEquals(longArrayOf(1L, fixedLength.toLong()))) {
+                            "Nie udało się ustalić rozmiaru wejścia Multi8"
+                        }
+                    } catch (e: Throwable) {
+                        session.close()
+                        throw e
+                    }
+                }
             }
         } catch (e: Throwable) {
             table?.close()
@@ -82,6 +93,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
 
     private fun synthesize(text: String, speaker: OnnxTensor, style: ReaderStyle, options: OrtSession.RunOptions?): FloatArray {
         val ids = Multi8Polish.ids(text, alphabet)
+        check(fixedLength == null || fixedLength == ids.size)
         val n = ids.size.toLong()
         return OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(1,n)).use { input ->
             OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(n)), longArrayOf(1)).use { length ->
@@ -143,7 +155,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     json.endArray()
                 }
             }
-            val key = when (backend) {
+            val key = when (backend.removeSuffix("_FIXED")) {
                 "XNNPACK" -> "xnnpack"
                 "NNAPI", "NNAPI_FP16", "PAD" -> "nnapi"
                 else -> "qnn"
@@ -229,14 +241,21 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             PiperSource.read(c, slot)?.takeIf { it.engine == ENGINE && validBinding(it.voice) }
                 ?: PiperSource(ENGINE, "0")
 
+        private fun readAlphabet(json: JSONObject): Map<String, Long> {
+            val ids = json.getJSONObject("phoneme_id_map")
+            return ids.keys().asSequence().associateWith { key ->
+                ids.getJSONArray(key).getLong(0).also { require(it in 0L..255L) }
+            }
+        }
+
         private val cooling = mutableMapOf<String, Long>()
         private fun pref(c: Context) = c.getSharedPreferences("reader_voice", 0)
         fun backends(): List<String> {
             val available = OrtEnvironment.getAvailableProviders().map { it.name }
             return listOf("CPU") +
                 (if ("XNNPACK" in available) listOf("XNNPACK") else emptyList()) +
-                (if ("NNAPI" in available) listOf("NNAPI","NNAPI_FP16") else emptyList()) +
-                (if (QnnHtp.available()) QnnHtp.backends.keys.toList() else emptyList())
+                (if ("NNAPI" in available) listOf("NNAPI","NNAPI_FP16","NNAPI_FIXED") else emptyList()) +
+                (if (QnnHtp.available()) QnnHtp.backends.keys.toList() + "GPU_FIXED" else emptyList())
         }
 
         suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle, bindings: MutableMap<Int,PiperSource>? = null): Pair<FloatArray, String> =
@@ -248,7 +267,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val blend = multi8Strength(sid, chosen.blend, style.piperBlend)
                     val available = backends()
                     val requested = when (style.backend) {
-                        "AUTO" -> pref(c).getString("multi8Auto-v2-${BuildConfig.VERSION_CODE}", null)
+                        "AUTO" -> pref(c).getString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", null)
                             ?.takeIf { it in available } ?: listOf("NNAPI","GPU","DSP","QNN","XNNPACK").firstOrNull { it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime() } ?: "CPU"
                         "PAD" -> "NNAPI"
                         else -> style.backend
@@ -263,8 +282,13 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         val workers = if (style.backend=="AUTO" && mode==requested)
                             pref(c).getInt("multi8Workers-${BuildConfig.VERSION_CODE}",style.threads).coerceIn(1,4)
                             else style.threads
-                        val signature = "$sid/${blend?.joinToString(",")}/$workers/$mode"
-                        return session.run(signature, { Multi8(dir(c), sid, blend, workers, mode, c.cacheDir) }) {
+                        // Use exact lengths only. Padding would alter the VITS sequence mask.
+                        val length = multi8FixedLength(mode) {
+                            val json = JSONObject(File(dir(c), "voice.onnx.json").readText())
+                            Multi8Polish.ids(text, readAlphabet(json)).size
+                        }
+                        val signature = "$sid/${blend?.joinToString(",")}/$workers/$mode/$length"
+                        return session.run(signature, { Multi8(dir(c), sid, blend, workers, mode, c.cacheDir, length) }) {
                             ensureActive()
                             val pcm = it.cancellableSpeech(text, sid, style)
                             ensureActive()
@@ -293,7 +317,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
 
         private val tuning = Mutex()
-        private fun profileKey() = "multi8Auto-v2-${BuildConfig.VERSION_CODE}"
+        private fun profileKey() = "multi8Auto-v3-${BuildConfig.VERSION_CODE}"
         suspend fun calibrate(c: Context, style: ReaderStyle, progress: (String)->Unit) {
             if (style.backend!="AUTO" || pref(c).contains(profileKey())) return
             tuning.withLock {
@@ -313,7 +337,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             val trials = if (quick) 1 else 3
             val results = mutableListOf<Triple<String, Int, Double>>()
             val notes = mutableListOf<String>()
-            for (backend in backends()) for (workers in (if (!quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
+            for (backend in backends().filterNot { quick && it.endsWith("_FIXED") }) for (workers in (if (!quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
                 currentCoroutineContext().ensureActive()
                 progress("Pomiar $backend • inicjalizacja i synteza")
                 try {
@@ -330,7 +354,9 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                                 currentCoroutineContext().ensureActive()
                                 progress("Pomiar $backend • próba $attempt/$trials")
                                 val start = android.os.SystemClock.elapsedRealtimeNanos()
-                                val run = render(c, warm, phrase, style.copy(backend = backend, threads = workers))
+                                // Changing input sizes includes the cost of recompiling a fixed graph.
+                                val sample = if (quick) phrase else multi8TrialText(attempt)
+                                val run = render(c, warm, sample, style.copy(backend = backend, threads = workers))
                                 val ns = android.os.SystemClock.elapsedRealtimeNanos() - start
                                 if (backend != "CPU" && !run.second.startsWith("$backend •")) break
                                 check(run.first.isNotEmpty())
@@ -341,7 +367,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                                 results.add(Triple(backend,workers,median))
                                 notes.add("$backend ($workers): mediana RTF " +
                                     java.lang.String.format(java.util.Locale.ROOT, "%.2f", median) +
-                                    ", start ${cold} ms")
+                                    ", start ${cold} ms • ${first.second}")
                             } else notes.add("$backend: powrót do CPU")
                         }
                     }
@@ -351,18 +377,20 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
             currentCoroutineContext().ensureActive()
             val best = results.minByOrNull { it.third } ?: error("Żaden backend nie zadziałał")
-            pref(c).edit().putString("multi8LastReport",notes.joinToString(" | ")).putString("multi8Auto-v2-${BuildConfig.VERSION_CODE}", best.first)
+            pref(c).edit().putString("multi8LastReport",notes.joinToString(" | ")).putString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", best.first)
                 .putInt("multi8Workers-${BuildConfig.VERSION_CODE}",best.second).apply()
             return "AUTO: ${best.first} • wątki ${best.second} • " + notes.joinToString(" | ")
         }
 
-        suspend fun audioNative(c: Context, text: String, sid: Int, style: ReaderStyle) =
-            withContext(Dispatchers.Default) {
-                gate.withLock {
-                    check(installed(c)) { "Pobierz Multi8 High" }
-                    Multi8(dir(c), threads = style.threads).use { it.speakNative(text, sid, style) }
-                }
+        suspend fun preview(c: Context, text: String, sid: Int, style: ReaderStyle): Pair<FloatArray, String> {
+            require(sid in 0..7)
+            return WarmGraph<Multi8>().use { warm ->
+                render(c, warm, text, style, mutableMapOf(style.slot to PiperSource(ENGINE, sid.toString())))
             }
+        }
+
+        suspend fun audioNative(c: Context, text: String, sid: Int, style: ReaderStyle) =
+            preview(c, text, sid, style).first
 
         suspend fun audio(c: Context, text: String, sid: Int, weights: DoubleArray? = null) = withContext(Dispatchers.Default) {
             gate.withLock {
@@ -396,4 +424,14 @@ internal fun multi8Strength(sid: Int, weights: DoubleArray?, strength: Float): D
         kotlin.math.abs(weights.sum() - 1.0) < .00001)
     val ratio = strength.coerceIn(0f, 1f).toDouble()
     return DoubleArray(8) { i -> ratio * weights[i] + if (i == sid) 1.0 - ratio else 0.0 }
+}
+
+internal fun multi8FixedLength(mode: String, count: () -> Int): Int? =
+    if (mode == "NNAPI_FIXED" || mode == "GPU_FIXED") count().also { require(it > 0) } else null
+
+internal fun multi8TrialText(attempt: Int) = when (attempt) {
+    1 -> "Dzień dobry, jak się masz?"
+    2 -> "Wczoraj po południu wybraliśmy się na krótki spacer."
+    3 -> Multi8.PHRASE
+    else -> error("Nieznany numer próby")
 }
