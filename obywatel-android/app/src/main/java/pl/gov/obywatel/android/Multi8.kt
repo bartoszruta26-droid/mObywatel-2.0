@@ -210,12 +210,13 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             // Never reuse a decoder after failed or cancelled native inference.
             decoderCache.remove(frames)
             verified = false
-            throw failure
-        } finally {
-            if (!decoderCache.containsKey(frames)) {
-                decoder = null
-                active.close()
+            decoder = null
+            // Preserve the inference error even if native session cleanup fails.
+            runCatching { active.close() }.exceptionOrNull()?.let { cleanup ->
+                if (cleanup !== failure) failure.addSuppressed(cleanup)
             }
+            probe?.deleteRecursively()
+            throw failure
         }
     }
 
