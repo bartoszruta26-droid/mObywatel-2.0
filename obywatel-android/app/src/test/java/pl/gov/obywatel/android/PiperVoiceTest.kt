@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class PiperVoiceTest {
+    @Test fun polishTextUsesDecomposedMarksAndPadding() {
+        val map = mapOf("_" to 0L, "^" to 1L, "$" to 2L, " " to 3L, "a" to 4L, "\u0328" to 5L)
+        assertArrayEquals(longArrayOf(1,0,4,0,5,0,2), piperIds("Ą", map))
+        assertTrue(runCatching { piperIds("",map) }.isFailure)
+    }
+    @Test fun timeBaseForAllQualities() {
+        for (q in PiperQuality.entries) {
+            val result = piperResample(FloatArray(q.hz) { .25f },q.hz)
+            assertEquals(24000, result.size)
+            assertEquals(.25f, result.last(), .0001f)
+        }
+    }
+    @Test fun cosineRejectsSilence() {
+        val a = floatArrayOf(1f, 0f)
+        assertEquals(1.0,voiceCosine(a,a),.00001)
+        assertEquals(0.0,voiceCosine(a,floatArrayOf(0f,1f)),.00001)
+        assertTrue(runCatching { voiceCosine(a,FloatArray(2)) }.isFailure)
+    }
+}

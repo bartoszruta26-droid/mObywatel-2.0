@@ -7,7 +7,7 @@ internal class WarmGraph<T : AutoCloseable> : AutoCloseable {
     private var current: T? = null
     private var signature: String? = null
 
-    suspend fun <R> run(key: String?, create: () -> T, block: suspend (T) -> R): R {
+    suspend fun <R> run(key: String?, create: suspend () -> T, block: suspend (T) -> R): R {
         if (key == null || key != signature) close()
         val graph = current ?: create().also {
             current = it

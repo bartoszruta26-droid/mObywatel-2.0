@@ -114,7 +114,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         job.style.copy(slot = job.style.dialogue) else job.style
                     val selected = narrator.forPhrase(part)
                     try {
-                        LocalPolishVoice.render(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
+                        LocalPolishVoice.readSelected(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
                         try { shapeVoice(file, selected, part) }
                         catch (e: LinkageError) {
                             if (folder != null || !file.isFile || file.length() <= 44) throw e

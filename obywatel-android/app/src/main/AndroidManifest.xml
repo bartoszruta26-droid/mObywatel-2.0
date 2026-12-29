@@ -33,7 +33,7 @@
         <uses-native-library android:name="libcdsprpc.so" android:required="false" />
         <uses-native-library android:name="libadsprpc.so" android:required="false" />
         <service android:name=".VoiceProbeService" android:exported="false" android:process=":voice_probe" />
-        <service android:name=".PolishTtsService" android:label="Lektor AI • Chatterbox PL"
+        <service android:name=".PolishTtsService" android:label="Lektor AI • Chatterbox i Piper PL"
             android:enabled="false" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.TTS_SERVICE" />
