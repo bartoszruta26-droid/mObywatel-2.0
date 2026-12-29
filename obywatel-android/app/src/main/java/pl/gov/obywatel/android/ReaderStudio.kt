@@ -15,7 +15,7 @@ internal data class ReaderStyle(
     val emotion: Float = 0.5f, val pitch: Float = 0f, val warmth: Float = 0f,
     val pause: Int = 0, val breath: Int = 0, val neural: Boolean = false,
     val dialogue: Int = -1, val timer: Int = 0, val resume: Boolean = false,
-    val medicine: Boolean = false, val backend: String = "CPU", val threads: Int = 2,
+    val medicine: Boolean = false, val backend: String = "AUTO", val threads: Int = 4,
     val slot: Int = 0, val intonation: Boolean = true,
     val cast: Map<String, Int> = emptyMap(), val rate: Float = 1f, val gain: Int = 0
 )
@@ -25,7 +25,7 @@ internal fun Context.readerStyle(): ReaderStyle {
     return ReaderStyle(resume = p.getBoolean("resume", false), emotion = p.getFloat("emotion", .5f), pitch = p.getFloat("pitch", 0f),
         warmth = p.getFloat("warmth", 0f), pause = p.getInt("pause", 0), breath = p.getInt("breath", 0),
         neural = p.getBoolean("neural", false), medicine = p.getBoolean("medicine", false),
-        backend = p.getString("backend", "CPU").orEmpty(), threads = p.getInt("threads", 2),
+        backend = p.getString("backend", "AUTO") ?: "AUTO", threads = p.getInt("threads", 4).coerceIn(1, 4),
         intonation = p.getBoolean("intonation", true), slot = p.getInt("slot", 0))
 }
 
