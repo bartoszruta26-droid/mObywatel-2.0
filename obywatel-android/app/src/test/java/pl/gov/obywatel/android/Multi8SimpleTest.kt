@@ -19,6 +19,14 @@ class Multi8SimpleTest {
         assertEquals(4,clean.forPhrase("Dzień dobry!").stockSid)
         assertEquals(6,personal.slot)
     }
+    @Test fun hybridChecksPrimaryProviderAndUsesExactLength() {
+        val options = extendedMulti8Engines(listOf("CPU","XNNPACK","NNAPI","GPU","DSP","QNN"))
+        assertTrue("NNAPI_FP16_FIXED_XNN" in options)
+        assertEquals("NNAPI_FP16",multi8Device("NNAPI_FP16_FIXED_XNN"))
+        assertEquals("GPU",multi8Device("GPU_FIXED_XNN"))
+        assertEquals(123,multi8FixedLength("GPU_FIXED_XNN") { 123 })
+        assertEquals(listOf("CPU"),extendedMulti8Engines(listOf("CPU")))
+    }
     @Test fun excludesFailedPadProviders() {
         assertEquals(listOf("CPU","XNNPACK","NNAPI"),stockEngines(
             listOf("GPU","GPU_FIXED","QNN","NNAPI","CPU","XNNPACK","DSP")))

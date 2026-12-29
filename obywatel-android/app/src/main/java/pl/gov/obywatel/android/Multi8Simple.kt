@@ -111,12 +111,20 @@ internal fun SimpleMulti8Reader(source: String) {
         Multi8Live(style,hq,!busy,0)
         SimpleToneSliders(style,::update)
         VoiceMasteringPanel(style.mastering,busy) { update(style.copy(mastering=it)) }
-        TextButton(onClick={update(ReaderStyle().asStock(style.stockSid ?: 0))}) { Text("Przywróć neutralne brzmienie") }
+        TextButton(onClick={update(ReaderStyle(threads=style.threads).asStock(style.stockSid ?: 0))}) { Text("Przywróć neutralne brzmienie") }
         ReaderDetails("Wydajność • ${Multi8.stockEngine(c) ?: "CPU"}") {
+            Text("Wątki CPU • ${style.threads}")
+            Slider(value=style.threads.toFloat(), valueRange=1f..7f, steps=5, enabled=!busy && !playing,
+                onValueChange={update(style.copy(threads=kotlin.math.round(it).toInt().coerceIn(1,7)))})
             Text("Test porównuje CPU, XNNPACK i dostępne warianty NNAPI. Niższy RTF oznacza szybszy odczyt.")
             OutlinedButton(enabled=!busy && !playing,onClick={runTask {
                 Multi8.stockBenchmark(c,style) { status=it }
             }}) { Text("Wybierz najszybszy silnik") }
+            OutlinedButton(enabled=!busy && !playing,onClick={runTask {
+                Multi8.stockBenchmark(c,style,extended=true) { status=it }
+            }}) { Text("Pełny test akceleracji") }
+            Text("Sprawdza także QNN GPU, DSP, HTP oraz połączenia z XNNPACK. Test może potrwać kilka minut.")
+            Multi8.stockReport(c)?.let { report -> ReaderDetails("Wyniki i użyte operatory") { Text(report) } }
         }
         Text("Zapis pliku audio",style=MaterialTheme.typography.titleMedium)
         if (!busy) ReaderChoice("Format",format.name,AudioExport.entries.associate { it.name to it.name }) {

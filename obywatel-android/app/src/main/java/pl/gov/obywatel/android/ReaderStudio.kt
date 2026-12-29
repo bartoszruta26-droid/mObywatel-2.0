@@ -94,7 +94,7 @@ internal fun Context.readerStyle(store: String): ReaderStyle {
         pitchMatch=p.getFloat("pitchMatch",1f).coerceIn(0f,1f), lastRtf=p.getFloat("readerRtf",1f), dspStrength=p.getFloat("dspStrength",.36f), resume = p.getBoolean("resume", false), emotion = p.getFloat("emotion", .5f), pitch = p.getFloat("pitch", 0f),
         warmth = p.getFloat("warmth", 0f), pause = p.getInt("pause", 0), breath = p.getInt("breath", 0),
         neural = p.getBoolean("neural", false), medicine = p.getBoolean("medicine", false),
-        backend = p.getString("backend", "AUTO") ?: "AUTO", threads = p.getInt("threads", 4).coerceIn(1, 4),
+        backend = p.getString("backend", "AUTO") ?: "AUTO", threads = p.getInt("threads", if (store == "piper_multi8_simple") 7 else 4).coerceIn(1, 7),
         intonation = p.getBoolean("intonation", true), slot = p.getInt("slot", 0),
         rate = p.getFloat("piperRate", 1f).coerceIn(.5f, 2f), gain = p.getInt("piperGain", 0).coerceIn(-18, 6),
         piperNoise = p.getFloat("piperNoise", .3f).coerceIn(0f, 1.2f),

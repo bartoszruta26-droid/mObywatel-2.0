@@ -17,7 +17,7 @@ import java.util.UUID
 import java.util.zip.ZipInputStream
 import kotlin.math.*
 
-internal class Multi8 private constructor(private val folder: File, sid: Int = 0, weights: DoubleArray? = null, threads: Int = 4, private val backend: String = "CPU", cache: File = folder, private val fixedLength: Int? = null) : AutoCloseable {
+internal class Multi8 private constructor(private val folder: File, sid: Int = 0, weights: DoubleArray? = null, threads: Int = 7, private val backend: String = "CPU", cache: File = folder, private val fixedLength: Int? = null) : AutoCloseable {
     private val env = OrtEnvironment.getEnvironment()
     private val alphabet: Map<String, Long>
     private val model: OrtSession
@@ -40,18 +40,26 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     options.setSymbolicDimensionValue("batch_size", 1L)
                     fixedLength?.let { options.setSymbolicDimensionValue("phonemes", it.toLong()) }
                 }
-                options.setIntraOpNumThreads(threads.coerceIn(1, 4))
+                options.setIntraOpNumThreads(threads.coerceIn(1, 7))
                 options.setMemoryPatternOptimization(false)
-                when (val device = backend.removeSuffix("_FIXED")) {
+                val hybrid = backend.endsWith("_XNN")
+                val device = multi8Device(backend)
+                if (hybrid) {
+                    options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
+                    options.setIntraOpNumThreads(1)
+                    options.addConfigEntry("session.intra_op.allow_spinning", "0")
+                }
+                when (device) {
                     "XNNPACK" -> {
                         options.setIntraOpNumThreads(1)
                         options.addConfigEntry("session.intra_op.allow_spinning", "0")
-                        options.addXnnpack(mapOf("intra_op_num_threads" to threads.coerceIn(1, 4).toString()))
+                        options.addXnnpack(mapOf("intra_op_num_threads" to threads.coerceIn(1, 7).toString()))
                     }
                     "NNAPI_FP16" -> options.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED, ai.onnxruntime.providers.NNAPIFlags.USE_FP16))
                     "NNAPI", "PAD" -> options.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED))
                     in QnnHtp.backends -> QnnHtp.register(options, device)
                 }
+                if (hybrid) options.addXnnpack(mapOf("intra_op_num_threads" to threads.coerceIn(1,7).toString()))
                 probe?.let { check(it.mkdir()); options.enableProfiling(File(it, "run").path) }
                 if (weights != null) {
                     val (name, rows) = Multi8Table.read(file)
@@ -155,7 +163,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     json.endArray()
                 }
             }
-            val key = when (backend.removeSuffix("_FIXED")) {
+            val key = when (multi8Device(backend)) {
                 "XNNPACK" -> "xnnpack"
                 "NNAPI", "NNAPI_FP16", "PAD" -> "nnapi"
                 else -> "qnn"
@@ -266,10 +274,10 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         ?: bindings?.getOrPut(style.slot) { selected(c, style.slot) } ?: selected(c, style.slot)
                     val sid = chosen.speaker.toInt()
                     val blend = multi8Strength(sid, chosen.blend, style.piperBlend)
-                    val available = backends()
+                    val available = extendedMulti8Engines(backends())
                     val requested = when (style.backend) {
                         "PIPER_AUTO" -> pref(c).getString(stockKey(),null)?.takeIf {
-                            it in stockEngines(available)
+                            it in available
                         } ?: "CPU"
                         "AUTO" -> pref(c).getString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", null)
                             ?.takeIf { it in available } ?: listOf("NNAPI","GPU","DSP","QNN","XNNPACK").firstOrNull { it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime() } ?: "CPU"
@@ -279,12 +287,15 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val now = android.os.SystemClock.elapsedRealtime()
                     val memory = android.app.ActivityManager.MemoryInfo()
                     c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
-                    val selectedBackend = if (requested in available && (cooling[requested] ?: 0L) <= now &&
+                    val testing = style.stockSid != null && style.backend != "PIPER_AUTO"
+                    val selectedBackend = if (requested in available && (testing || (cooling[requested] ?: 0L) <= now) &&
                         (requested in listOf("CPU", "XNNPACK") || (!memory.lowMemory && memory.availMem > memory.threshold + 350000000L)))
                         requested else "CPU"
+                    if (testing && selectedBackend != requested)
+                        error("Za mało wolnej pamięci lub brak sterownika")
                     suspend fun speak(mode: String): Pair<FloatArray, String> {
                         val workers = if (style.backend=="AUTO" && mode==requested)
-                            pref(c).getInt("multi8Workers-${BuildConfig.VERSION_CODE}",style.threads).coerceIn(1,4)
+                            pref(c).getInt("multi8Workers-${BuildConfig.VERSION_CODE}",style.threads).coerceIn(1,7)
                             else style.threads
                         // Use exact lengths only. Padding would alter the VITS sequence mask.
                         val length = multi8FixedLength(mode) {
@@ -304,7 +315,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         if (selectedBackend != requested) result.first to "${result.second} • $requested niedostępny" else result
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) {
-                        if (selectedBackend == "CPU") throw e
+                        if (testing || selectedBackend == "CPU") throw e
                         ensureActive()
                         if (style.backend == "PIPER_AUTO") pref(c).edit().putString(stockKey(),"CPU").apply()
                         cooling[selectedBackend] = android.os.SystemClock.elapsedRealtime() + 120000L
@@ -312,7 +323,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         val result = speak("CPU")
                         result.first to "CPU • powrót z $selectedBackend (${e.javaClass.simpleName})"
                     } catch (e: LinkageError) {
-                        if (selectedBackend == "CPU") throw e
+                        if (testing || selectedBackend == "CPU") throw e
                         ensureActive()
                         if (style.backend == "PIPER_AUTO") pref(c).edit().putString(stockKey(),"CPU").apply()
                         cooling[selectedBackend] = android.os.SystemClock.elapsedRealtime() + 120000L
@@ -323,10 +334,11 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
 
         private val tuning = Mutex()
-        private fun stockKey() = "piperStock-v1-${BuildConfig.VERSION_CODE}-${android.os.Build.VERSION.SDK_INT}"
+        private fun stockKey() = "piperStock-v2-${BuildConfig.VERSION_CODE}-${android.os.Build.VERSION.SDK_INT}"
+        fun stockReport(c: Context) = pref(c).getString(stockKey()+"-report",null)
         fun stockEngine(c: Context) = pref(c).getString(stockKey(),null)
-        suspend fun stockBenchmark(c: Context, style: ReaderStyle, progress: (String)->Unit) =
-            tuning.withLock { measure(c,style,true,progress) }
+        suspend fun stockBenchmark(c: Context, style: ReaderStyle, extended: Boolean = false, progress: (String)->Unit) =
+            tuning.withLock { measure(c,style,!extended,progress) }
         private fun profileKey() = "multi8Auto-v3-${BuildConfig.VERSION_CODE}"
         suspend fun calibrate(c: Context, style: ReaderStyle, progress: (String)->Unit) {
             if (style.backend!="AUTO" || pref(c).contains(profileKey())) return
@@ -347,9 +359,10 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             val trials = if (quick && style.stockSid == null) 1 else 3
             val results = mutableListOf<Triple<String, Int, Double>>()
             val notes = mutableListOf<String>()
-            val engines = if (style.stockSid != null) stockEngines(backends())
+            val engines = if (style.stockSid != null && !quick) extendedMulti8Engines(backends())
+                else if (style.stockSid != null) stockEngines(backends())
                 else backends().filterNot { quick && it.endsWith("_FIXED") }
-            for (backend in engines) for (workers in (if (!quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
+            for (backend in engines) for (workers in (if (style.stockSid == null && !quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
                 currentCoroutineContext().ensureActive()
                 progress("Pomiar $backend • inicjalizacja i synteza")
                 try {
@@ -384,7 +397,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         }
                     }
                 } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { notes.add("$backend: ${e.javaClass.simpleName}") }
+                catch (e: Exception) { notes.add("$backend: ${e.javaClass.simpleName} ${e.message.orEmpty().lineSequence().first().take(180)}") }
                 catch (_: LinkageError) { notes.add("$backend: brak biblioteki") }
             }
             currentCoroutineContext().ensureActive()
@@ -392,7 +405,8 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             if (style.stockSid != null) {
                 val cpu = results.firstOrNull { it.first == "CPU" }
                 val winner = if (cpu != null && best.third >= cpu.third * .95) cpu else best
-                pref(c).edit().putString(stockKey(),winner.first).apply()
+                pref(c).edit().putString(stockKey(),winner.first)
+                    .putString(stockKey()+"-report",notes.joinToString("\n")).apply()
                 return "Wybrano ${winner.first} • " + results.joinToString { (name, _, rtf) ->
                     name + " " + java.lang.String.format(java.util.Locale.ROOT,"%.2f",rtf)
                 }
@@ -447,7 +461,7 @@ internal fun multi8Strength(sid: Int, weights: DoubleArray?, strength: Float): D
 }
 
 internal fun multi8FixedLength(mode: String, count: () -> Int): Int? =
-    if (mode == "NNAPI_FIXED" || mode == "GPU_FIXED") count().also { require(it > 0) } else null
+    if (mode.removeSuffix("_XNN").endsWith("_FIXED")) count().also { require(it > 0) } else null
 
 internal fun multi8TrialText(attempt: Int) = when (attempt) {
     1 -> "Dzień dobry, jak się masz?"
@@ -458,3 +472,19 @@ internal fun multi8TrialText(attempt: Int) = when (attempt) {
 
 internal fun stockEngines(available: List<String>) =
     listOf("CPU","XNNPACK","NNAPI","NNAPI_FP16").filter { it in available }
+
+internal fun multi8Device(mode: String) = mode.removeSuffix("_XNN").removeSuffix("_FIXED")
+
+internal fun extendedMulti8Engines(available: List<String>): List<String> = buildList {
+    addAll(available)
+    if ("NNAPI" in available) {
+        add("NNAPI_FP16_FIXED")
+        if ("XNNPACK" in available) {
+            add("NNAPI_XNN")
+            add("NNAPI_FP16_FIXED_XNN")
+        }
+    }
+    if ("GPU" in available && "XNNPACK" in available) add("GPU_FIXED_XNN")
+    if ("DSP" in available) add("DSP_FIXED")
+    if ("QNN" in available) add("QNN_FIXED")
+}.distinct()
