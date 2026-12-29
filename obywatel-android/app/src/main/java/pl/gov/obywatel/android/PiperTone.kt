@@ -51,12 +51,50 @@ internal object PiperTone {
     fun clips(bytes: ByteArray) = VoiceTakes.unpack(bytes).flatMap { VoiceTakes.windows(it) }
         .filter { it.hasReaderSignal() }.also { require(it.isNotEmpty()) }
 
-    suspend fun calibrate(c: Context, slot: Int): Pair<String,String> = withContext(Dispatchers.Default) {
-        val bytes = LocalPolishVoice.withSource(c,slot) { it }
-        val target = LocalPolishVoice.speakerTarget(c,slot,bytes)
-        val scores = LocalPolishVoice.scoreClips(c,target,clips(bytes))
-        PiperLibrary.sourceHash(bytes) to scores.joinToString(",")
+    data class Match(val hash: String, val scores: String, val level: Int)
+
+    fun bestLevel(levels: List<Int>, similarities: DoubleArray): Int {
+        require(levels.first()==0 && levels.size==similarities.size && similarities.all { it.isFinite() })
+        return levels[similarities.indices.maxBy { similarities[it] }]
     }
+
+    suspend fun calibrate(c: Context, slot: Int, engine: String, voice: String, maximum: Int): Match =
+        withContext(Dispatchers.IO) {
+            require(maximum in 1..100 && engine.isNotBlank() && engine != c.packageName)
+            val bytes = LocalPolishVoice.withSource(c,slot) { it }
+            val target = LocalPolishVoice.speakerTarget(c,slot,bytes)
+            val real = clips(bytes)
+            val scores = LocalPolishVoice.scoreClips(c,target,real)
+            val reference = weighted(real.map { bands(it,24000) },scores)
+            val dir = File(c.cacheDir,"tone-"+java.util.UUID.randomUUID())
+            check(dir.mkdir())
+            try {
+                // Only this fixed probe is sent to the offline voice engine.
+                val phrase = "W pogodny dzień wybraliśmy się na spacer po lesie."
+                val job = ReadingJob(phrase,engine,voice,"pl","",1f,false,calibration=true)
+                c.renderSpeech(job,dir,"pl" to listOf(phrase)) { _,_,_ -> }
+                val levels = listOf(0,maximum/3,maximum*2/3,maximum).distinct()
+                val tests = levels.map { level ->
+                    ensureActive()
+                    val file = File(dir,"0.wav").copyTo(File(dir,"test-$level.wav"))
+                    // Same format conversion and zero gain for the control and all variants.
+                    val eq = if (level==0) emptyList() else filters(file,reference to level)
+                    val out = File(dir,"out-$level.wav")
+                    val result = com.arthenica.ffmpegkit.FFmpegKit.executeWithArguments(arrayOf(
+                        "-nostdin","-y","-i",file.path,"-af",
+                        (eq+"aresample=24000:resampler=soxr:precision=28").joinToString(","),
+                        "-ac","1","-c:a","pcm_s16le",out.path))
+                    check(com.arthenica.ffmpegkit.ReturnCode.isSuccess(result.returnCode)) { "Błąd próby barwy" }
+                    val pcm = ReaderWave.piperSamples(out)
+                    pcm.copyOf(min(pcm.size,240000))
+                }
+                val best = bestLevel(levels,LocalPolishVoice.scoreClips(c,target,tests))
+                check(best>0) { "Brak poprawy na frazie kontrolnej. Zachowano wcześniejsze ustawienia." }
+                val hash = PiperLibrary.sourceHash(bytes)
+                check(LocalPolishVoice.withSource(c,slot) { PiperLibrary.sourceHash(it) }==hash) { "Profil zmieniony" }
+                Match(hash,scores.joinToString(","),best)
+            } finally { dir.deleteRecursively() }
+        }
 
     suspend fun reference(c: Context, key: String, slot: Int): Pair<DoubleArray,Int>? = withContext(Dispatchers.Default) {
         val prefs = c.getSharedPreferences("reader_voice",0)

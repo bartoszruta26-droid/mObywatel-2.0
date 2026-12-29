@@ -19,7 +19,7 @@ import java.util.UUID
 
 internal data class ReadingJob(val text: String, val engine: String, val voice: String,
     val source: String, val target: String, val speed: Float, val highQuality: Boolean = true,
-    val personalVoice: Boolean = false, val normalizePolish: Boolean = true, val dictionary: String = "", val style: ReaderStyle = ReaderStyle())
+    val personalVoice: Boolean = false, val normalizePolish: Boolean = true, val dictionary: String = "", val style: ReaderStyle = ReaderStyle(), val calibration: Boolean = false)
 
 internal enum class AudioExport(val codec: String, val mime: String) {
     WAV("pcm_s24le", "audio/wav"), MP3("libmp3lame", "audio/mpeg"),
@@ -157,7 +157,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         }
         check(selected.locale.language == locale.language) { "Wybierz głos dla języka $lang" }
         val ownEngine = job.engine.ifBlank { speech.defaultEngine.orEmpty() } == packageName
-        val tone = if (job.voice.isBlank() || ownEngine) null else PiperTone.reference(
+        val tone = if (job.calibration || job.voice.isBlank() || ownEngine) null else PiperTone.reference(
             this, PiperTone.key(job.engine.ifBlank { speech.defaultEngine.orEmpty() },job.voice,job.style.slot),job.style.slot)
         speech.setSpeechRate(job.speed)
         parts.forEachIndexed { index, part ->
@@ -194,7 +194,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 check(code == TextToSpeech.SUCCESS) { "Android TTS • błąd $code, fragment ${index + 1}" }
                 if (!preview && folder == null) delay((ReaderScript.pauseMs(part) + job.style.pause +
                     if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) job.style.breath else 0).toLong())
-                if (preview || folder != null) shapeVoice(file, phrasing, part, tone)
+                if (!job.calibration && (preview || folder != null)) shapeVoice(file, phrasing, part, tone)
                 if (preview) playback.play(file) { before(index, parts.size, lang) }
             } finally {
                 if (preview) file.delete()

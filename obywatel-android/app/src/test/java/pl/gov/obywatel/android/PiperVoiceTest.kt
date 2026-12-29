@@ -54,4 +54,9 @@ class PiperVoiceTest {
         assertTrue(PiperTone.weighted(rows,doubleArrayOf(.1,.9))[0] > 9)
         assertTrue(runCatching { PiperTone.weighted(rows,doubleArrayOf(Double.NaN,.1)) }.isFailure)
     }
+    @Test fun keepOriginalOnTieAndRespectSelectedMaximum() {
+        val levels = listOf(0,20,40,60)
+        assertEquals(0,PiperTone.bestLevel(levels,doubleArrayOf(.5,.4,.5,.3)))
+        assertEquals(40,PiperTone.bestLevel(levels,doubleArrayOf(.1,.2,.6,.4)))
+    }
 }

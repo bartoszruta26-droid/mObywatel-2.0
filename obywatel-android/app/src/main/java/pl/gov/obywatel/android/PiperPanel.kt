@@ -80,7 +80,7 @@ private suspend fun comparePiper(c: Context, style: ReaderStyle, q: PiperQuality
         } finally { file.delete() }
     }
 
-private fun ReaderWave.Companion.piperSamples(file: File): FloatArray {
+internal fun ReaderWave.Companion.piperSamples(file: File): FloatArray {
     val (info, offset) = header(file)
     require(info.rate == 24000 && info.channels == 1 && info.bits == 16 && info.frames in 1L..2160000L)
     val buffer = java.nio.ByteBuffer.wrap(file.readBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN)
