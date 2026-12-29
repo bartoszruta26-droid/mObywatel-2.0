@@ -187,7 +187,10 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                             "Dekoder Multi8 nie ma wymaganych statycznych wymiarów wejścia"
                         }
                     } catch (e: Throwable) {
-                        session.close()
+                        runCatching { session.close() }.exceptionOrNull()?.let { cleanup ->
+                            if (cleanup !== e) e.addSuppressed(cleanup)
+                        }
+                        dir.deleteRecursively()
                         throw e
                     }
                 }
