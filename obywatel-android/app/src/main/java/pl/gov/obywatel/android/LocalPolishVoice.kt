@@ -180,21 +180,8 @@ internal object LocalPolishVoice {
             val item = added.getJSONObject(i)
             vocab.put(item.getString("content"), item.getInt("id"))
         }
-        val ids = mutableListOf<Long>()
-        fun emit(token: String) { ids.add(vocab.getLong(token)) }
-        require(language in listOf("pl", "en", "ru"))
-        emit("[$language]")
-        text.trim().lowercase().split(Regex("\\s+")).forEachIndexed { i, word ->
-            if (i > 0) emit("[SPACE]")
-            val chars = word.map { it.toString() }.toMutableList()
-            while (chars.size > 1) {
-                val index = (0 until chars.lastIndex).minByOrNull {
-                    rank[chars[it]+" "+chars[it+1]] ?: Int.MAX_VALUE
-                } ?: break
-                if (chars[index]+" "+chars[index+1] !in rank) break
-                chars[index] = chars[index] + chars.removeAt(index+1)
-            }
-            chars.forEach { emit(if (vocab.has(it)) it else model.getString("unk_token")) }
+        val ids = chatterTextIds(text, language, rank) { token ->
+            if (vocab.has(token)) vocab.getLong(token) else null
         }
         val processor = json.optJSONObject("post_processor")?.optJSONArray("single")
         if (processor != null) {
