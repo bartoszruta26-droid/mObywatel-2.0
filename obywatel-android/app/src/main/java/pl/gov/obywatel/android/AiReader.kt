@@ -137,7 +137,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     var pendingSlot by rememberSaveable { mutableStateOf(-1) }
     var importReport by rememberSaveable { mutableStateOf("") }
     var clips by rememberSaveable(style.slot) { mutableStateOf(arrayListOf<android.net.Uri>()) }
-    fun saveClips(slot: Int, uris: List<android.net.Uri>) {
+    fun saveClips(slot: Int, uris: List<android.net.Uri>, append: Boolean = false) {
         when {
             uris.isEmpty() -> importReport = "Nie wybrano nagrania"
             slot !in 0..7 || slot != style.slot -> importReport = "Wybierz profil i ponownie wskaż plik"
@@ -146,11 +146,12 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 importReport = "Import do profilu ${slot + 1}…"
                 task("Zapisano próbkę") {
                     try {
-                        val fallback = LocalPolishVoice.references(context, uris, clean, expectedSlot = slot)
+                        val fallback = LocalPolishVoice.references(context, uris, clean, expectedSlot = slot, append = append)
                         val ms = LocalPolishVoice.durationMs(context, slot)
                         check(ms >= 3000) { "Nie potwierdzono zapisu próbki" }
                         clips = arrayListOf()
                         importReport = "Głos ${slot + 1} • zapisano $ms ms" +
+                            (if (append) " • dodano ${uris.size}. Przy kolejnym odczycie powstanie nowy wektor z całego profilu." else "") +
                             if (fallback) " • użyto WAV PCM bez odszumiania i SoXR" else ""
                     } catch (e: CancellationException) {
                         importReport = "Przerwano import"
@@ -326,6 +327,8 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                         importReport = ""
                         prefs.edit().putInt("slot", it.toInt()).apply()
                         style = style.copy(slot = it.toInt(), dialogue = -1, cast = emptyMap())
+                        clips = arrayListOf()
+                        importReport = ""
                         consent = false
                     }
                     if (!LocalPolishVoice.hasVoice(context, style.slot)) {
@@ -401,9 +404,16 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     Text("Dodaj nagranie • ${clips.size}/20")
                 }
                 if (clips.isNotEmpty() && !systemVoice && !busy) {
-                    Text("Dodaj do 20 różnych nagrań tej samej osoby. Zapis zastąpi poprzednią próbkę w profilu ${style.slot + 1}.")
+                    val existing = LocalPolishVoice.hasVoice(context, style.slot)
+                    if (existing) {
+                        Text("Dodawaj wyłącznie nagrania tej samej osoby. Limit całego profilu to 20 nagrań po 20 sekund.")
+                        OutlinedButton(enabled = consent, onClick = { saveClips(style.slot, clips.toList(), append = true) }) {
+                            Text("Dodaj do profilu ${style.slot + 1} i zachowaj głos Piper")
+                        }
+                        Text("Zastąpienie usuwa wcześniejsze nagrania i przypisanie głosu bazowego.")
+                    }
                     OutlinedButton(enabled = consent, onClick = { saveClips(style.slot, clips.toList()) }) {
-                        Text("Zapisz profil • nagrania: ${clips.size}")
+                        Text(if (existing) "Zastąp nagrania profilu • ${clips.size}" else "Zapisz profil • nagrania: ${clips.size}")
                     }
                     TextButton(onClick = { clips = arrayListOf(); importReport = "" }) { Text("Wyczyść wybór") }
                 }

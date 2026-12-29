@@ -263,13 +263,16 @@ internal object LocalPolishVoice {
 
     suspend fun reference(c: Context, uri: Uri?) = references(c, listOfNotNull(uri), true)
 
-    suspend fun references(c: Context, uris: List<Uri>, clean: Boolean, emptySlot: Int? = null, expectedSlot: Int? = null) = withContext(Dispatchers.IO) {
+    suspend fun references(c: Context, uris: List<Uri>, clean: Boolean, emptySlot: Int? = null, expectedSlot: Int? = null, append: Boolean = false) = withContext(Dispatchers.IO) {
         lock.withLock {
             check(!SystemReader.enabled(c)) { "Wyłącz udostępnianie głosu przed zmianą" }
             val slot = c.readerStyle().slot
             check(expectedSlot == null || expectedSlot == slot) { "Zmieniono profil. Wybierz nagranie ponownie." }
             var fallback = false
             if (emptySlot != null) check(slot == emptySlot && !hasVoice(c, slot)) { "Wybierz pusty profil" }
+            if (append) require(uris.isNotEmpty() && expectedSlot == slot && hasVoice(c, slot)) {
+                "Wybierz istniejący profil i nowe nagrania"
+            }
             if (uris.isEmpty()) {
                 PiperLibrary.erase(c, slot)
                 check(originals(c, slot).deleteRecursively()) { "Nie udało się usunąć nagrań" }
@@ -280,6 +283,10 @@ internal object LocalPolishVoice {
             }
             require(uris.distinct().size == uris.size) { "Wybierz różne pliki" }
             require(uris.size <= VoiceTakes.LIMIT) { "Wybierz do 20 próbek tej samej osoby" }
+            val previous = if (append) VoiceTakes.unpack(sample(c, slot).readBytes()) else emptyList()
+            require(previous.size + uris.size <= VoiceTakes.LIMIT) {
+                "Profil zawiera ${previous.size} nagrań. Wolnych miejsc: ${VoiceTakes.LIMIT - previous.size}."
+            }
             val clips = mutableListOf<FloatArray>()
             val pending = File(root(c), "new-recordings")
             check(pending.deleteRecursively() && pending.mkdir())
@@ -334,8 +341,31 @@ internal object LocalPolishVoice {
                 check(!SystemReader.enabled(c) && c.readerStyle().slot == slot)
                 val stage = File(root(c), "joined.f32")
                 try {
-                    stage.writeBytes(VoiceTakes.pack(clips))
+                    stage.writeBytes(VoiceTakes.extend(previous, clips))
                     check(PiperQuality.entries.none { PiperLibrary.installed(c, slot, it) }) { "Profil zawiera modele Piper. Wybierz pusty profil lub świadomie usuń dotychczasowy głos." }
+                    ensureActive()
+                    if (append) {
+                        val dir = originals(c, slot)
+                        check(dir.isDirectory || dir.mkdirs()) { "Brak katalogu nagrań" }
+                        val moved = mutableListOf<File>()
+                        try {
+                            for (i in clips.indices) {
+                                val dest = File(dir, "recording-${previous.size + i}")
+                                check(!dest.exists() && File(pending, "recording-$i").renameTo(dest)) {
+                                    "Nie udało się dodać nagrania. Zachowano poprzedni profil."
+                                }
+                                moved.add(dest)
+                            }
+                            ensureActive()
+                            VoiceProfileStore.erase(profile(c, slot))
+                            check(stage.renameTo(sample(c, slot))) { "Nie udało się rozszerzyć profilu" }
+                            revisions[slot]++
+                        } catch (e: Throwable) {
+                            moved.forEach { it.delete() }
+                            throw e
+                        }
+                        return@withLock fallback
+                    }
                     VoiceProfileStore.erase(profile(c, slot))
                     check(stage.renameTo(sample(c, slot))) { "Nie udało się zapisać profilu głosu" }
                     PiperSource.save(c, slot, null)

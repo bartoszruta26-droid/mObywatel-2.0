@@ -14,6 +14,22 @@ internal object VoiceTakes {
     const val LIMIT = 20
     const val FRAMES = 480000
     const val MAX_BYTES = LIMIT * FRAMES * 4 + 8 + LIMIT * 4
+    fun extend(previous: List<FloatArray>, added: List<FloatArray>): ByteArray {
+        require(added.isNotEmpty() && previous.size + added.size <= LIMIT)
+        if (previous.isEmpty()) return pack(added)
+        // Keep old PCM lazy. Do not weight repeated recordings twice.
+        for (old in previous) require(added.none { old.contentEquals(it) }) {
+            "To nagranie jest już w profilu. Wybierz inne."
+        }
+        added.forEachIndexed { index, clip ->
+            require((0 until index).none { added[it].contentEquals(clip) }) { "Powtórzone nagranie" }
+        }
+        return pack(object : AbstractList<FloatArray>() {
+            override val size = previous.size + added.size
+            override fun get(index: Int) = if (index < previous.size) previous[index] else added[index - previous.size]
+        })
+    }
+
     fun pack(clips: List<FloatArray>): ByteArray {
         require(clips.size in 1..LIMIT && clips.all { it.size in 72000..FRAMES && it.hasReaderSignal() })
         val header = when (clips.size) {

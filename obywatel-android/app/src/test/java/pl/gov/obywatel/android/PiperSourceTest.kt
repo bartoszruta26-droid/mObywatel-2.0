@@ -7,6 +7,19 @@ import org.junit.Test
 import java.io.File
 
 class PiperSourceTest {
+    @Test fun extendLegacyAndMultiTakeProfilesWithoutLosingOldAudio() {
+        val clips = List(20) { i -> FloatArray(72000) { if (it % 2 == 0) 0.02f * (i + 1) else -0.3f } }
+        var saved = VoiceTakes.pack(clips.take(1))
+        for (i in listOf(1, 2, 3)) {
+            saved = VoiceTakes.extend(VoiceTakes.unpack(saved), listOf(clips[i]))
+        }
+        val full = VoiceTakes.unpack(VoiceTakes.extend(VoiceTakes.unpack(saved), clips.drop(4)))
+        assertEquals(20, full.size)
+        clips.indices.forEach { assertArrayEquals(clips[it], full[it], 0f) }
+        assertTrue(runCatching { VoiceTakes.extend(full, clips.take(1)) }.isFailure)
+        assertTrue(runCatching { VoiceTakes.extend(VoiceTakes.unpack(saved), clips.take(1)) }.isFailure)
+    }
+
     @Test fun noRecursiveOrEmptyEngine() {
         assertFalse(PiperSource("self", "v").usable("self"))
         assertFalse(PiperSource("", "v").usable("self"))
