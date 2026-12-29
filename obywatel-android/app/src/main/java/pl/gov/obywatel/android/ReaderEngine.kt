@@ -121,7 +121,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         val fixed = TtsProsody.apply(this,job.style)
         try {
             supervisorScope {
-                fun prepareOne(i: Int) = async(Dispatchers.Default, start = CoroutineStart.LAZY) {
+                suspend fun prepareOne(i: Int): Pair<File, Long> = withContext(Dispatchers.Default) {
                     val started = android.os.SystemClock.elapsedRealtime()
                     val part = parts[i]
                     val file = File(folder ?: scratch!!, "$i.wav")
@@ -145,21 +145,34 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                     catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
                     file to (android.os.SystemClock.elapsedRealtime() - started)
                 }
-                var queued: Deferred<Pair<File,Long>>? = null
+                val pending = Multi8Lookahead(this, ::prepareOne)
                 try {
                 for (i in start until parts.size) {
                     val language = ReaderScene.language(parts[i], lang)
                     if (folder != null) before(i, parts.size, language)
-                    val (current, elapsedMs) = (queued ?: prepareOne(i)).await()
+                    val item = pending.take(i)
+                    while (!item.isCompleted && stream.hasMarkers()) {
+                        stream.notifyPlayed()
+                        withTimeoutOrNull(16L) { item.join() }
+                    }
+                    val (current, elapsedMs) = try { item.await() }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { stream.drain(); throw e }
                     if (folder == null) {
-                        queued = if (i < parts.lastIndex) prepareOne(i + 1) else null
-                        // Defer a failed lookahead until its turn, so the current WAV finishes.
-                        if (queued != null) {
-                            val ram = android.app.ActivityManager.MemoryInfo()
-                            this@renderSpeech.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(ram)
-                            if (!ram.lowMemory && ram.availMem > ram.threshold + 350000000L) queued?.start()
+                        val ram = android.app.ActivityManager.MemoryInfo()
+                        this@renderSpeech.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(ram)
+                        val depth = when {
+                            ram.lowMemory -> 0
+                            ram.availMem <= ram.threshold + 350000000L -> 1
+                            else -> job.style.bufferSec.coerceIn(2, 3)
                         }
+                        pending.fill(i + 1, parts.size, depth)
                         val info = ReaderWave.read(current)
+                        if (i == start && depth > 0 && info.seconds < job.style.bufferSec &&
+                            (job.style.lastRtf >= .85f || elapsedMs >= info.seconds * 850)) {
+                            // Cap extra startup latency. A failed next item is reported only at its turn.
+                            withTimeoutOrNull(650L) { pending.prime() }
+                        }
                         val rtf = elapsedMs / (1000.0 * info.seconds)
                         if (i > start && rtf.isFinite()) {
                             val p = getSharedPreferences("reader_voice",0)
@@ -178,7 +191,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                     }
                 }
                 stream.drain()
-                } finally { stream.close() }
+                } finally { pending.cancel(); stream.close() }
             }
         } finally {
             try { session.close() } finally { scratch?.deleteRecursively() }

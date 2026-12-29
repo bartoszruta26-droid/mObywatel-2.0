@@ -82,13 +82,13 @@ internal data class ReaderStyle(
     val slot: Int = 0, val intonation: Boolean = true,
     val cast: Map<String, Int> = emptyMap(), val rate: Float = 1f, val gain: Int = 0,
     val piperNoise: Float = .3f, val piperRhythm: Float = .3f, val piperBlend: Float = 1f,
-    val sentenceGap: Int = 60, val ssmlMode: String = "AUTO", val readMode: String = "AUTO", val bufferSec: Int = 3, val lastRtf: Float = 1f,
+    val sentenceGap: Int = 0, val ssmlMode: String = "AUTO", val readMode: String = "AUTO", val bufferSec: Int = 3, val lastRtf: Float = 1f,
     val dspStrength: Float = .36f, val mastering: VoiceMastering = VoiceMastering()
 )
 
 internal fun Context.readerStyle(): ReaderStyle {
     val p = getSharedPreferences("reader_voice", 0)
-    return ReaderStyle(sentenceGap=p.getInt("sentenceGap",60).coerceIn(0,1200),ssmlMode=p.getString("ssmlMode","AUTO") ?: "AUTO",readMode=p.getString("readingMode","AUTO") ?: "AUTO", bufferSec=p.getInt("bufferSec",3).coerceIn(2,10),
+    return ReaderStyle(sentenceGap=p.getInt("sentenceGap",0).coerceIn(0,1200),ssmlMode=p.getString("ssmlMode","AUTO") ?: "AUTO",readMode=p.getString("readingMode","AUTO") ?: "AUTO", bufferSec=p.getInt("bufferSec",3).coerceIn(2,10),
         lastRtf=p.getFloat("readerRtf",1f), dspStrength=p.getFloat("dspStrength",.36f), resume = p.getBoolean("resume", false), emotion = p.getFloat("emotion", .5f), pitch = p.getFloat("pitch", 0f),
         warmth = p.getFloat("warmth", 0f), pause = p.getInt("pause", 0), breath = p.getInt("breath", 0),
         neural = p.getBoolean("neural", false), medicine = p.getBoolean("medicine", false),

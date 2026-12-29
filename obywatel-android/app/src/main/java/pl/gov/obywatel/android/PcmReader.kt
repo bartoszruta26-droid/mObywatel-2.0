@@ -12,6 +12,17 @@ internal class PcmReader(private val seconds: Int): AutoCloseable {
     private var frames = 0L
     private val block = ByteArray(8192)
 
+    private val markers = java.util.ArrayDeque<Pair<Long, suspend () -> Unit>>()
+    fun hasMarkers() = markers.isNotEmpty()
+
+    suspend fun notifyPlayed() {
+        val t = track ?: return
+        while (markers.isNotEmpty() && (t.playbackHeadPosition.toLong() and 0xffffffffL) >= markers.first.first) {
+            val callback = markers.removeFirst().second
+            withContext(Dispatchers.Main.immediate) { callback() }
+        }
+    }
+
     private fun open(rate: Int): AudioTrack {
         val minBytes = AudioTrack.getMinBufferSize(rate,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT)
         require(minBytes in 1..rate*20)
@@ -32,13 +43,17 @@ internal class PcmReader(private val seconds: Int): AutoCloseable {
         val t = track ?: return
         if (frames == 0L) return
         withTimeout(15000L) {
-            while ((t.playbackHeadPosition.toLong() and 0xffffffffL) < frames) delay(10)
+            while ((t.playbackHeadPosition.toLong() and 0xffffffffL) < frames) {
+                notifyPlayed()
+                delay(10)
+            }
+            notifyPlayed()
         }
     }
 
     suspend fun play(file: File, fallback: StudioPlayback, ready: suspend () -> Unit) {
         val (info,offset) = ReaderWave.header(file)
-        if (track != null && (track?.sampleRate != info.rate || info.bits != 16)) {
+        if (track != null && (track?.sampleRate != info.rate || info.bits != 16 || info.channels != 1)) {
             drain()
             close()
         }
@@ -49,7 +64,7 @@ internal class PcmReader(private val seconds: Int): AutoCloseable {
             close()
             return fallback.playFile(file) {}
         }
-        var notified = boundary==0L
+        if (boundary > 0L) markers.addLast(boundary to ready)
         withContext(Dispatchers.IO) {
             RandomAccessFile(file,"r").use { input ->
                 input.seek(offset)
@@ -63,10 +78,7 @@ internal class PcmReader(private val seconds: Int): AutoCloseable {
                         val n = t.write(block,pos,count-pos,AudioTrack.WRITE_NON_BLOCKING)
                         check(n>=0) { "Błąd strumienia PCM: $n" }
                         if (n==0) delay(8)
-                        if (!notified && (t.playbackHeadPosition.toLong() and 0xffffffffL)>=boundary) {
-                            notified=true
-                            withContext(Dispatchers.Main.immediate) { ready() }
-                        }
+                        if (hasMarkers()) notifyPlayed()
                         pos+=n
                         frames+=n/2
                     }
@@ -74,14 +86,12 @@ internal class PcmReader(private val seconds: Int): AutoCloseable {
                 }
             }
         }
-        if (!notified) {
-            withTimeout(15000L) { while ((t.playbackHeadPosition.toLong() and 0xffffffffL)<boundary) delay(8) }
-            ready()
-        }
+        notifyPlayed()
     }
 
     override fun close() {
         val t = track ?: return
+        markers.clear()
         track=null
         frames=0
         try {
