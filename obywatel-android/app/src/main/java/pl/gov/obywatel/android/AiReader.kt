@@ -446,6 +446,10 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 }) { Text("Usuń próbkę i modele Piper tego profilu") }
                 if (status.isNotBlank()) Text(status)
                 if (importReport.isNotBlank()) Text(importReport)
+                TextButton(enabled=!busy && !saving, onClick={
+                    style=style.copy(sentenceGap=0,breath=0,pause=0)
+                    context.saveStyle(style)
+                }) { Text("Czytaj bez dodanych przerw") }
                 Text("Pauza między zdaniami • ${style.sentenceGap} ms")
                 Slider(value=style.sentenceGap.toFloat(), valueRange=0f..1200f, steps=59, enabled=!busy && !saving,
                     onValueChange={ val next=style.copy(sentenceGap=kotlin.math.round(it/20f).toInt()*20)
@@ -714,7 +718,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
         Slider(value = style.gain.toFloat(), onValueChange = { update(style.copy(gain = it.toInt())) }, valueRange = -18f..6f)
         val backends = runCatching { Multi8.backends() }.getOrDefault(listOf("CPU"))
         ReaderChoice("Akceleracja Piper", style.backend,
-            mapOf("AUTO" to "AUTO • najszybszy zmierzony", "CPU" to "CPU") +
+            mapOf("AUTO" to "AUTO • najszybszy zmierzony", "HARDWARE" to "Preferuj GPU, DSP lub NNAPI", "CPU" to "CPU") +
                 backends.filter { it != "CPU" }.associateWith {
                     when (it) {
                         "NNAPI" -> "NNAPI • sprzętowy"

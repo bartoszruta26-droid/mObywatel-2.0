@@ -6,6 +6,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Multi8Test {
+    @Test fun hardwareFallbackAndTempo() {
+        val all = listOf("CPU","GPU","DSP","NNAPI","NNAPI_FP16")
+        assertEquals(listOf("GPU","NNAPI_FP16","DSP","CPU"),
+            multi8Route("HARDWARE","GPU",all,true,setOf("NNAPI")))
+        assertEquals(listOf("CPU"),multi8Route("CPU","CPU",all,true,emptySet()))
+        assertEquals(listOf("CPU"),multi8Route("HARDWARE","GPU",all,false,emptySet()))
+        assertEquals(listOf(readerMasteringRateFilter(92000),"atempo=0.75","apad=pad_dur=0.1"),
+            readerOutputFilters(92000,.75f,100))
+        assertEquals(listOf(readerMasteringRateFilter(92000)),readerOutputFilters(92000,1f,0))
+    }
+
     @Test fun longReadingPreservesOrderAndPauseBoundaries() {
         val sentences = List(1800) { "Zdanie $it." }
         for (mode in TtsReadingPlanner.modes.keys) {

@@ -370,7 +370,7 @@ internal object ReaderScript {
 internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: String, outputRate: Int = 24000, forceRate: Boolean = false, outputBits: Int = 16) = withContext(Dispatchers.IO) {
     val filters = mutableListOf<String>()
     if (part.contains('\uE002')) filters.add("volume=1.25")
-    if (style.rate != 1f) filters.add("atempo=${style.rate}")
+
 
     if (style.neural) {
         // GregorR/rnnoise-models, beguiling-drafter-2018-08-30/bd.rnnn
@@ -396,12 +396,11 @@ internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: St
     filters.addAll(masteringFilters(style.mastering))
     if (style.gain != 0) filters.add("volume=${style.gain}dB")
     val pause = readerGap(style,part)
-    if (pause > 0) filters.add("apad=pad_dur="+pause/1000.0)
-    if (filters.isNotEmpty() || style.mastering.limiter || (forceRate && (ReaderWave.read(file).rate != outputRate || ReaderWave.read(file).bits != outputBits))) {
+    if (pause > 0 || style.rate != 1f || filters.isNotEmpty() || style.mastering.limiter || (forceRate && (ReaderWave.read(file).rate != outputRate || ReaderWave.read(file).bits != outputBits))) {
         val out = File(file.path + ".fx.wav")
         try {
             val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-i",file.path,
-                "-af",(filters + readerMasteringRateFilter(outputRate) +
+                "-af",(filters + readerOutputFilters(outputRate,style.rate,pause) +
                     (if (style.mastering.limiter) listOf(READER_PEAK_LIMIT) else emptyList())).joinToString(","),
                 "-ac","1","-c:a",if (outputBits == 24) "pcm_s24le" else "pcm_s16le",out.path))
             check(ReturnCode.isSuccess(result.returnCode) && out.length() > 44 && out.renameTo(file)) {
@@ -447,4 +446,11 @@ internal fun trimPiperSilence(pcm: FloatArray, rate: Int, gap: Int): FloatArray 
         }
     }
     return if (write==pcm.size) pcm else pcm.copyOf(write)
+}
+
+internal fun readerOutputFilters(rate: Int, speed: Float, pause: Int): List<String> = buildList {
+    add(readerMasteringRateFilter(rate))
+    require(speed in .5f..2f)
+    if (speed != 1f) add("atempo=$speed")
+    if (pause>0) add("apad=pad_dur="+pause/1000.0)
 }

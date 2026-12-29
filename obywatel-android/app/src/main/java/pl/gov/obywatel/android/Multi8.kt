@@ -248,17 +248,19 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val blend = multi8Strength(sid, chosen.blend, style.piperBlend)
                     val available = backends()
                     val requested = when (style.backend) {
-                        "AUTO" -> pref(c).getString("multi8Auto-v2-${BuildConfig.VERSION_CODE}", null)
+                        "AUTO" -> pref(c).getString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", null)
                             ?.takeIf { it in available } ?: listOf("NNAPI","GPU","DSP","QNN","XNNPACK").firstOrNull { it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime() } ?: "CPU"
+                        "HARDWARE" -> pref(c).getString("multi8Hardware-v3-${BuildConfig.VERSION_CODE}",null)
+                            ?.takeIf { it in available } ?: "NNAPI"
                         "PAD" -> "NNAPI"
                         else -> style.backend
                     }
                     val now = android.os.SystemClock.elapsedRealtime()
                     val memory = android.app.ActivityManager.MemoryInfo()
                     c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
-                    val selectedBackend = if (requested in available && (cooling[requested] ?: 0L) <= now &&
-                        (requested in listOf("CPU", "XNNPACK") || (!memory.lowMemory && memory.availMem > memory.threshold + 350000000L)))
-                        requested else "CPU"
+                    val candidates = multi8Route(style.backend,requested,available,
+                        !memory.lowMemory && memory.availMem > memory.threshold + 350000000L,
+                        cooling.filterValues { it>now }.keys)
                     suspend fun speak(mode: String): Pair<FloatArray, String> {
                         val workers = if (style.backend=="AUTO" && mode==requested)
                             pref(c).getInt("multi8Workers-${BuildConfig.VERSION_CODE}",style.threads).coerceIn(1,4)
@@ -271,31 +273,32 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                             pcm to it.providerReport
                         }
                     }
-                    try {
-                        val result = speak(selectedBackend)
-                        if (selectedBackend != requested) result.first to "${result.second} • $requested niedostępny" else result
-                    } catch (e: CancellationException) { throw e }
-                    catch (e: Exception) {
-                        if (selectedBackend == "CPU") throw e
-                        ensureActive()
-                        cooling[selectedBackend] = android.os.SystemClock.elapsedRealtime() + 120000L
-                        session.close()
-                        val result = speak("CPU")
-                        result.first to "CPU • powrót z $selectedBackend (${e.javaClass.simpleName})"
-                    } catch (e: LinkageError) {
-                        if (selectedBackend == "CPU") throw e
-                        ensureActive()
-                        cooling[selectedBackend] = android.os.SystemClock.elapsedRealtime() + 120000L
-                        session.close()
-                        speak("CPU").first to "CPU • brak biblioteki $selectedBackend"
+                    val errors = mutableListOf<String>()
+                    if (requested !in candidates) errors.add("$requested niedostępny lub wstrzymany")
+                    for (mode in candidates) {
+                        try {
+                            val result = speak(mode)
+                            if (style.backend=="HARDWARE" && mode !in listOf("CPU","XNNPACK") && mode!=requested) {
+                                pref(c).edit().putString("multi8Hardware-v3-${BuildConfig.VERSION_CODE}",mode).apply()
+                            }
+                            return@withLock result.first to (result.second + if (errors.isEmpty()) "" else " • "+errors.joinToString())
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: Throwable) {
+                            if (mode=="CPU" || (e !is Exception && e !is LinkageError)) throw e
+                            ensureActive()
+                            errors.add("$mode: ${e.message?.take(100) ?: e.javaClass.simpleName}")
+                            cooling[mode]=android.os.SystemClock.elapsedRealtime()+120000L
+                            session.close()
+                        }
                     }
+                    error("Brak działającego silnika Piper")
                 }
             }
 
         private val tuning = Mutex()
-        private fun profileKey() = "multi8Auto-v2-${BuildConfig.VERSION_CODE}"
+        private fun profileKey() = "multi8Auto-v3-${BuildConfig.VERSION_CODE}"
         suspend fun calibrate(c: Context, style: ReaderStyle, progress: (String)->Unit) {
-            if (style.backend!="AUTO" || pref(c).contains(profileKey())) return
+            if (style.backend !in listOf("AUTO","HARDWARE") || pref(c).contains(profileKey())) return
             tuning.withLock {
                 if (pref(c).contains(profileKey()) || !installed(c)) return@withLock
                 val ram = android.app.ActivityManager.MemoryInfo()
@@ -351,7 +354,8 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
             currentCoroutineContext().ensureActive()
             val best = results.minByOrNull { it.third } ?: error("Żaden backend nie zadziałał")
-            pref(c).edit().putString("multi8LastReport",notes.joinToString(" | ")).putString("multi8Auto-v2-${BuildConfig.VERSION_CODE}", best.first)
+            val accelerated = results.filter { it.first !in listOf("CPU","XNNPACK") }.minByOrNull { it.third }
+            pref(c).edit().putString("multi8Hardware-v3-${BuildConfig.VERSION_CODE}",accelerated?.first).putString("multi8LastReport",notes.joinToString(" | ")).putString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", best.first)
                 .putInt("multi8Workers-${BuildConfig.VERSION_CODE}",best.second).apply()
             return "AUTO: ${best.first} • wątki ${best.second} • " + notes.joinToString(" | ")
         }
@@ -396,4 +400,15 @@ internal fun multi8Strength(sid: Int, weights: DoubleArray?, strength: Float): D
         kotlin.math.abs(weights.sum() - 1.0) < .00001)
     val ratio = strength.coerceIn(0f, 1f).toDouble()
     return DoubleArray(8) { i -> ratio * weights[i] + if (i == sid) 1.0 - ratio else 0.0 }
+}
+
+internal fun multi8Route(setting: String, preferred: String, available: List<String>,
+    enoughRam: Boolean, blocked: Set<String>): List<String> {
+    val order = mutableListOf(preferred)
+    if (setting=="HARDWARE" || (setting=="AUTO" && preferred!="CPU")) {
+        order.addAll(listOf("NNAPI","NNAPI_FP16","GPU","DSP","QNN","XNNPACK"))
+    }
+    return order.distinct().filter {
+        it!="CPU" && it in available && it !in blocked && (enoughRam || it=="XNNPACK")
+    } + "CPU"
 }

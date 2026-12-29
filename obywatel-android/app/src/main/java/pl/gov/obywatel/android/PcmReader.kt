@@ -9,6 +9,7 @@ import kotlinx.coroutines.*
 
 internal class PcmReader(private val seconds: Int): AutoCloseable {
     private var track: AudioTrack? = null
+    val underruns: Int get() = track?.underrunCount ?: 0
     private var frames = 0L
     private val block = ByteArray(8192)
 

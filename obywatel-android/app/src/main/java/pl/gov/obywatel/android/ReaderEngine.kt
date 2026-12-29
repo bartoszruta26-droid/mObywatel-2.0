@@ -121,44 +121,60 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         val fixed = TtsProsody.apply(this,job.style)
         try {
             supervisorScope {
-                fun prepareOne(i: Int) = async(Dispatchers.Default, start = CoroutineStart.LAZY) {
+                suspend fun prepareOne(i: Int) = withContext(Dispatchers.Default) {
                     val started = android.os.SystemClock.elapsedRealtime()
                     val part = parts[i]
                     val file = File(folder ?: scratch!!, "$i.wav")
                     val selected = fixed.forPhrase(part).copy(slot=fixed.slot)
                     try {
-                        LocalPolishVoice.readSelected(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
+                        LocalPolishVoice.readSelected(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected.copy(rate = 1f))
                         val hq = folder != null || job.highQuality
                         try {
-                            shapeVoice(file, selected.copy(rate = 1f), part,
+                            shapeVoice(file, selected, part,
                                 outputRate = if (hq) 92000 else Multi8.RATE,
                                 forceRate = hq, outputBits = if (folder != null) 24 else 16)
                         } catch (e: CancellationException) { throw e }
                         catch (e: LinkageError) {
-                            if (folder != null || !file.isFile || file.length() <= 44) throw e
+                            if (selected.rate != 1f || folder != null || !file.isFile || file.length() <= 44) throw e
                             ReaderControl.quality.value = "Odtwarzanie bez efektów • brak FFmpeg"
                         } catch (e: Exception) {
-                            if (folder != null || !hq || !file.isFile || file.length() <= 44) throw e
+                            if (selected.rate != 1f || folder != null || !hq || !file.isFile || file.length() <= 44) throw e
                             ReaderControl.quality.value = "Odtwarzanie źródłowe • SoXR lub efekt niedostępny"
                         }
                     } catch (e: LinkageError) { error("Brak lokalnego środowiska syntezy") }
                     catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
                     file to (android.os.SystemClock.elapsedRealtime() - started)
                 }
-                var queued: Deferred<Pair<File,Long>>? = null
+                if (folder != null) {
+                    for (i in start until parts.size) {
+                        before(i,parts.size,ReaderScene.language(parts[i],lang))
+                        prepareOne(i)
+                    }
+                    return@supervisorScope
+                }
+                // A single producer owns the ONNX session. Queue only file handles, never whole PCM arrays.
+                val readyFiles = kotlinx.coroutines.channels.Channel<Pair<File,Long>>(3)
+                val producer = launch(Dispatchers.Default) {
+                    try {
+                        for (i in start until parts.size) readyFiles.send(prepareOne(i))
+                        readyFiles.close()
+                    } catch (e: Throwable) {
+                        readyFiles.close(e)
+                        if (e is CancellationException) throw e
+                    }
+                }
                 try {
-                for (i in start until parts.size) {
-                    val language = ReaderScene.language(parts[i], lang)
-                    if (folder != null) before(i, parts.size, language)
-                    val (current, elapsedMs) = (queued ?: prepareOne(i)).await()
-                    if (folder == null) {
-                        queued = if (i < parts.lastIndex) prepareOne(i + 1) else null
-                        // Defer a failed lookahead until its turn, so the current WAV finishes.
-                        if (queued != null) {
-                            val ram = android.app.ActivityManager.MemoryInfo()
-                            this@renderSpeech.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(ram)
-                            if (!ram.lowMemory && ram.availMem > ram.threshold + 350000000L) queued?.start()
-                        }
+                    val initial = java.util.ArrayDeque<Pair<File,Long>>()
+                    var buffered = 0.0
+                    while (initial.size < minOf(4,parts.size-start) && buffered < fixed.bufferSec) {
+                        ReaderControl.quality.value = "Buforowanie • ${initial.size} fragmentów"
+                        val item = readyFiles.receive()
+                        initial.addLast(item)
+                        buffered += ReaderWave.read(item.first).seconds
+                    }
+                    for (i in start until parts.size) {
+                        val language = ReaderScene.language(parts[i],lang)
+                        val (current,elapsedMs) = initial.pollFirst() ?: readyFiles.receive()
                         val info = ReaderWave.read(current)
                         val rtf = elapsedMs / (1000.0 * info.seconds)
                         if (i > start && rtf.isFinite()) {
@@ -172,13 +188,12 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                                 job.highQuality -> "Piper • format źródłowy • SoXR/efekty niedostępne"
                                 else -> "Piper • ${info.rate / 1000.0} kHz"
                             }) + String.format(Locale.forLanguageTag("pl-PL"), " • RTF z efektami %.2f",
-                                elapsedMs / (1000.0 * info.seconds))
+                                elapsedMs / (1000.0 * info.seconds)) + " • niedobory PCM: ${stream.underruns}"
                         }
                         current.delete()
                     }
-                }
-                stream.drain()
-                } finally { stream.close() }
+                    stream.drain()
+                } finally { producer.cancel(); readyFiles.cancel(); stream.close() }
             }
         } finally {
             try { session.close() } finally { scratch?.deleteRecursively() }
