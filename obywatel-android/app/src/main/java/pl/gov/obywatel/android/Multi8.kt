@@ -167,7 +167,19 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     else -> error("Nieznany dekoder")
                 }
                 config.enableProfiling(File(dir,"decoder").path)
-                env.createSession(checkNotNull(decoderPath).path,config)
+                env.createSession(checkNotNull(decoderPath).path,config).also { session ->
+                    try {
+                        val latent = (session.inputInfo.getValue("/Mul_7_output_0").info as TensorInfo).shape
+                        val conditioning = (session.inputInfo.getValue("/Unsqueeze_output_0").info as TensorInfo).shape
+                        check(latent.contentEquals(longArrayOf(1,192,frames)) &&
+                            conditioning.contentEquals(longArrayOf(1,512,1))) {
+                            "Dekoder Multi8 nie ma wymaganych statycznych wymiarów wejścia"
+                        }
+                    } catch (e: Throwable) {
+                        session.close()
+                        throw e
+                    }
+                }
             }
             lastFrames = frames
         }
