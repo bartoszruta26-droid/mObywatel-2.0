@@ -19,7 +19,7 @@ internal object LocalPolishVoice {
     private val lock = Mutex()
     private val revisions = LongArray(8)
     class Session : AutoCloseable {
-        val speakers = SpeakerCache<OrtSession.Result>()
+        val speakers = SpeakerCache<EncodedVoice>()
         var tokenizer: JSONObject? = null
         override fun close() {
             tokenizer = null
@@ -41,6 +41,7 @@ internal object LocalPolishVoice {
         c.getSharedPreferences("reader_voice", 0).edit().putString("graph", graph).apply()
     }
     private fun root(c: Context) = File(c.noBackupFilesDir, "chatter-pl").apply { mkdirs() }
+    private fun profile(c: Context, slot: Int) = File(root(c), "speaker-$slot.bin")
     private fun sample(c: Context, slot: Int = c.readerStyle().slot) =
         File(root(c), if (slot == 0) "reference.f32" else "voice-$slot.f32")
     fun durationMs(c: Context, slot: Int) = sample(c, slot).length() / 96L
@@ -98,6 +99,7 @@ internal object LocalPolishVoice {
             var fallback = false
             if (emptySlot != null) check(slot == emptySlot && !hasVoice(c, slot)) { "Wybierz pusty profil" }
             if (uris.isEmpty()) {
+                VoiceProfileStore.erase(profile(c, slot))
                 check(!sample(c, slot).exists() || sample(c, slot).delete())
                 revisions[slot]++
                 return@withLock false
@@ -159,6 +161,7 @@ internal object LocalPolishVoice {
                 val bytes = ByteBuffer.allocate(joined.size * 4).order(ByteOrder.LITTLE_ENDIAN)
                 bytes.asFloatBuffer().put(joined)
                 stage.writeBytes(bytes.array())
+                VoiceProfileStore.erase(profile(c, slot))
                 check(stage.renameTo(sample(c, slot))) { "Nie udało się zapisać profilu głosu" }
                 revisions[slot]++
             } finally { stage.delete() }
@@ -209,6 +212,42 @@ internal object LocalPolishVoice {
         val buffer = floatBuffer
         return FloatArray(buffer.remaining()).also { buffer.get(it) }
     }
+    class EncodedVoice(private val tensors: List<OnnxTensor>, private val owner: OrtSession.Result?) : AutoCloseable {
+        fun tensor(i: Int) = tensors[i]
+        override fun close() {
+            if (owner != null) owner.close() else tensors.forEach { it.close() }
+        }
+        fun blocks() = tensors.mapIndexed { i, tensor ->
+            val bytes = if (i == 1) {
+                val data = tensor.longBuffer
+                ByteBuffer.allocate(data.remaining() * 8).order(ByteOrder.LITTLE_ENDIAN).apply {
+                    asLongBuffer().put(data)
+                }
+            } else {
+                val data = tensor.floatBuffer
+                ByteBuffer.allocate(data.remaining() * 4).order(ByteOrder.LITTLE_ENDIAN).apply {
+                    asFloatBuffer().put(data)
+                }
+            }
+            VoiceBlock(tensor.info.shape, bytes.array())
+        }
+    }
+
+    private fun restore(blocks: List<VoiceBlock>): EncodedVoice? {
+        val tensors = mutableListOf<OnnxTensor>()
+        try {
+            blocks.forEachIndexed { i, block ->
+                val data = ByteBuffer.wrap(block.data).order(ByteOrder.LITTLE_ENDIAN)
+                tensors.add(if (i == 1) OnnxTensor.createTensor(env, data.asLongBuffer(), block.shape)
+                    else OnnxTensor.createTensor(env, data.asFloatBuffer(), block.shape))
+            }
+            return EncodedVoice(tensors, null)
+        } catch (_: Exception) {
+            tensors.forEach { it.close() }
+            return null
+        }
+    }
+
     private fun open(c: Context, graph: String, style: ReaderStyle, probe: QnnProbe? = null): OrtSession {
         return OrtSession.SessionOptions().use { options ->
             // Variable KV lengths and one-shot audio graphs do not need retained CPU pools.
@@ -314,6 +353,7 @@ internal object LocalPolishVoice {
                 val pcm = ByteBuffer.wrap(sample(c, slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
                 val wave = FloatArray(pcm.remaining())
                 pcm.get(wave)
+                trace.add("dekoder ${now() - decoderStart} ms")
                 check(wave.hasReaderSignal()) { "Zapisana próbka zawiera ciszę" }
                 writeVoiceWave(wave, file)
             }
@@ -321,7 +361,7 @@ internal object LocalPolishVoice {
         } finally { file.delete() }
     }
 
-    private suspend fun generate(c: Context, encoded: OrtSession.Result, text: LongArray, graph: String, style: ReaderStyle, options: OrtSession.RunOptions?, progress: ((String) -> Unit)?): LongArray {
+    private suspend fun generate(c: Context, encoded: EncodedVoice, text: LongArray, graph: String, style: ReaderStyle, options: OrtSession.RunOptions?, progress: ((String) -> Unit)?): LongArray {
         val tokens = mutableListOf(6561L)
         var previous: OrtSession.Result? = null
         var length = 0
@@ -409,21 +449,43 @@ internal object LocalPolishVoice {
                 style.copy(backend = if (allow) style.backend else "CPU",
                     threads = if ((state.thermal ?: 0) >= 3) minOf(2, style.threads) else style.threads)
             } else style
-            progress?.invoke("Analiza próbki głosu • CPU")
+            fun now() = android.os.SystemClock.elapsedRealtime()
+            val profileStart = now()
+            progress?.invoke("Wczytywanie profilu głosu")
             val ref = session.speakers.acquire(style.slot, revisions[style.slot]) {
-                val pcm = ByteBuffer.wrap(sample(c, style.slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-                voiceStage(c, "speech_encoder", selected, trace) { encoder ->
-                    OnnxTensor.createTensor(env, pcm.duplicate(), longArrayOf(1, pcm.remaining().toLong())).use {
-                        encoder.run(mapOf("audio_values" to it), options)
+                val source = sample(c, style.slot).readBytes()
+                val saved = profile(c, style.slot)
+                val cached = VoiceProfileStore.load(saved, source)?.let { restore(it) }
+                if (cached != null) {
+                    trace.add("profil z urządzenia")
+                    cached
+                } else {
+                    progress?.invoke("Analiza próbki głosu")
+                    val pcm = ByteBuffer.wrap(source).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+                    val result = voiceStage(c, "speech_encoder", selected, trace) { encoder ->
+                        OnnxTensor.createTensor(env, pcm.duplicate(), longArrayOf(1, pcm.remaining().toLong())).use {
+                            encoder.run(mapOf("audio_values" to it), options)
+                        }
                     }
+                    val voice = try { EncodedVoice(List(4) { result.tensor(it) }, result) }
+                        catch (e: Exception) { result.close(); throw e }
+                    try {
+                        VoiceProfileStore.save(saved, source, voice.blocks())
+                        trace.add("zapisano analizę")
+                    } catch (_: Exception) { trace.add("profil tylko w sesji") }
+                    voice
                 }
             }
             if (trace.isEmpty()) trace.add("wejście: profil z pamięci")
             run {
                 val prompt = ref.tensor(1).longBuffer
                 val prefix = LongArray(prompt.remaining()).also { prompt.get(it) }
+                val generationStart = now()
+                trace.add("profil ${generationStart - profileStart} ms")
                 val generated = generate(c, ref, ids, graph, selected, options, progress)
                 ensureActive()
+                val decoderStart = now()
+                trace.add("generacja ${decoderStart - generationStart} ms")
                 progress?.invoke("Dekodowanie dźwięku • ${generated.size} tokenów")
                 val wave = voiceStage(c, "conditional_decoder", selected, trace) { decoder ->
                     longs(prefix + generated).use { speech ->
