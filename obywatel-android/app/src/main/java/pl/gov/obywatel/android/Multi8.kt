@@ -267,7 +267,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             return listOf("CPU") +
                 (if ("XNNPACK" in available) listOf("XNNPACK") else emptyList()) +
                 (if ("NNAPI" in available) listOf("NNAPI","NNAPI_FP16","NNAPI_FIXED") else emptyList()) +
-                (if (QnnHtp.available()) QnnHtp.backends.keys.toList() + "GPU_FIXED" else emptyList())
+                (if (QnnHtp.available()) listOf("GPU_FIXED") else emptyList())
         }
 
         suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle, bindings: MutableMap<Int,PiperSource>? = null): Pair<FloatArray, String> =
@@ -284,7 +284,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                             it in available
                         } ?: "CPU"
                         "AUTO" -> pref(c).getString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", null)
-                            ?.takeIf { it in available } ?: listOf("NNAPI","GPU","DSP","QNN","XNNPACK").firstOrNull { it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime() } ?: "CPU"
+                            ?.takeIf { it in available } ?: listOf("NNAPI","XNNPACK").firstOrNull { it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime() } ?: "CPU"
                         "PAD" -> "NNAPI"
                         else -> style.backend
                     }
@@ -338,7 +338,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
 
         private val tuning = Mutex()
-        private fun stockKey() = "piperStock-v2-${BuildConfig.VERSION_CODE}-${android.os.Build.VERSION.SDK_INT}"
+        private fun stockKey() = "piperStock-v3-${BuildConfig.VERSION_CODE}-${android.os.Build.FINGERPRINT}"
         fun selectStockCpu(c: Context) { pref(c).edit().putString(stockKey(),"CPU").apply() }
         fun stockReport(c: Context) = pref(c).getString(stockKey()+"-report",null)
         fun stockEngine(c: Context) = pref(c).getString(stockKey(),null)
@@ -367,8 +367,16 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             val engines = if (style.stockSid != null && !quick) extendedMulti8Engines(backends())
                 else if (style.stockSid != null) stockEngines(backends())
                 else backends().filterNot { quick && it.endsWith("_FIXED") }
+            if (!quick && style.stockSid != null)
+                notes.add("DSP i HTP pominięte • ten model Multi8 nie ma wariantu przygotowanego dla tych układów.")
             for (backend in engines) for (workers in (if (style.stockSid == null && !quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
                 currentCoroutineContext().ensureActive()
+                val skipKey = stockKey()+"-skip-"+backend
+                val skip = pref(c).getString(skipKey,null)
+                if (skip != null && backend != "CPU") {
+                    notes.add("$backend • pominięto po wcześniejszym teście: $skip")
+                    continue
+                }
                 progress("Pomiar $backend • inicjalizacja i synteza")
                 try {
                     WarmGraph<Multi8>().use { warm ->
@@ -402,7 +410,11 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         }
                     }
                 } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { notes.add("$backend: ${e.javaClass.simpleName} ${e.message.orEmpty().lineSequence().first().take(180)}") }
+                catch (e: Exception) {
+                    val reason = multi8Incompatibility(e.message.orEmpty())
+                    if (reason != null && backend != "CPU") pref(c).edit().putString(skipKey,reason).apply()
+                    notes.add("$backend • " + (reason ?: e.message.orEmpty().take(150).ifBlank { "Próba nieudana" }))
+                }
                 catch (_: LinkageError) { notes.add("$backend: brak biblioteki") }
             }
             currentCoroutineContext().ensureActive()
@@ -481,7 +493,7 @@ internal fun stockEngines(available: List<String>) =
 internal fun multi8Device(mode: String) = mode.removeSuffix("_XNN").removeSuffix("_FIXED")
 
 internal fun extendedMulti8Engines(available: List<String>): List<String> = buildList {
-    addAll(available)
+    addAll(available.filterNot { multi8Device(it) in listOf("DSP","QNN") || it == "GPU" })
     if ("NNAPI" in available) {
         add("NNAPI_FP16_FIXED")
         if ("XNNPACK" in available) {
@@ -489,7 +501,18 @@ internal fun extendedMulti8Engines(available: List<String>): List<String> = buil
             add("NNAPI_FP16_FIXED_XNN")
         }
     }
-    if ("GPU" in available && "XNNPACK" in available) add("GPU_FIXED_XNN")
-    if ("DSP" in available) add("DSP_FIXED")
-    if ("QNN" in available) add("QNN_FIXED")
+    if ("GPU_FIXED" in available || "GPU" in available) {
+        add("GPU_FIXED")
+        if ("XNNPACK" in available) add("GPU_FIXED_XNN")
+    }
+    if ("NNAPI" in available && "XNNPACK" in available) add("NNAPI_FIXED_XNN")
 }.distinct()
+
+internal fun multi8Incompatibility(message: String): String? {
+    val lower = message.lowercase()
+    return when {
+        "brak operatorów" in lower -> "Profil nie potwierdził przyspieszenia."
+        "finaliz" in lower && "graph" in lower -> "Sterownik nie przygotował grafu Multi8."
+        else -> null
+    }
+}

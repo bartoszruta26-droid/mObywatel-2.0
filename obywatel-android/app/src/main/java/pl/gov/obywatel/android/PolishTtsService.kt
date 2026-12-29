@@ -85,15 +85,15 @@ class PolishTtsService : TextToSpeechService() {
                 return
             }
             // Fixed output format for the entire Android TTS request.
-            val outputRate = if (getSharedPreferences("reader_voice", 0).getBoolean("studio", true)) 92000 else Multi8.RATE
+            val outputRate = if (getSharedPreferences(STOCK, 0).getBoolean("hq", true)) 92000 else Multi8.RATE
             if (callback.start(outputRate, AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) return
             val buffer = ByteArray(callback.maxBufferSize.coerceAtMost(8192) and -2)
             check(buffer.isNotEmpty())
             runBlocking(session) {
                 val graph = ""
-                val style = TtsProsody.apply(this@PolishTtsService,readerStyle())
+                val style = this@PolishTtsService.stockStyle()
                 val spoken = ReaderSsml.prepare(null,text,style.ssmlMode,style.sentenceGap)
-                val parts = ReaderScene.plan(spoken, "pl", multi8Limit(text, style.rate * request.speechRate / 100f), style, true, getSharedPreferences("reader_voice", 0).getString(Pronunciation.KEY, "").orEmpty()).filter { it.isNotBlank() }.iterator()
+                val parts = ReaderScene.plan(spoken, "pl", multi8Limit(text, style.rate * request.speechRate / 100f), style, true, "").filter { it.isNotBlank() }.iterator()
                 val files = java.util.concurrent.ConcurrentLinkedQueue<File>()
                 try {
                     coroutineScope {

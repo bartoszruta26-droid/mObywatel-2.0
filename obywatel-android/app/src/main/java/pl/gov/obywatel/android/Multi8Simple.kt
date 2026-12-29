@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.*
 
-private const val STOCK = "piper_multi8_simple"
+internal const val STOCK = "piper_multi8_simple"
 internal fun ReaderStyle.asStock(sid: Int) = copy(stockSid=sid.coerceIn(0,7),
     backend="PIPER_AUTO", slot=0, dialogue=-1, cast=emptyMap(), dspStrength=0f,
     piperBlend=0f, ssmlMode="LOCAL", neural=false, resume=false, timer=0)
@@ -82,6 +82,7 @@ internal fun SimpleMulti8Reader(source: String) {
         ReaderChoice("Głos",style.stockSid.toString(),(0..7).associate { "$it" to "Multi8 #$it" }) {
             update(style.asStock(it.toInt()))
         }
+        AndroidVoiceSwitch(style.stockSid ?: 0) { status=it }
         fun command(action: String) {
             status=""
             runCatching { ReaderControl.send(c,action,if (action=="play") request() else null) }
@@ -131,7 +132,7 @@ internal fun SimpleMulti8Reader(source: String) {
             OutlinedButton(enabled=!busy && !playing,onClick={runTask {
                 Multi8.stockBenchmark(c,style,extended=true) { status=it }
             }}) { Text("Pełny test akceleracji") }
-            Text("Sprawdza także QNN GPU, DSP, HTP oraz połączenia z XNNPACK. Test może potrwać kilka minut.")
+            Text("Sprawdza też NNAPI i dostępne warianty GPU ze stałym wejściem. Pomija niezgodne warianty DSP i HTP.")
             Multi8.stockReport(c)?.let { report -> ReaderDetails("Wyniki i użyte operatory") { Text(report) } }
         }
         Text("Zapis pliku audio",style=MaterialTheme.typography.titleMedium)
@@ -161,5 +162,27 @@ private fun SimpleToneSliders(s: ReaderStyle, change:(ReaderStyle)->Unit) {
     control("Zmienność rytmu",s.piperRhythm,0f..1.2f) { change(s.copy(piperRhythm=it)) }
     control("Dodatkowa pauza (ms)",s.sentenceGap.toFloat(),0f..1000f) {
         change(s.copy(sentenceGap=it.toInt()))
+    }
+}
+
+@Composable
+private fun AndroidVoiceSwitch(sid: Int, report: (String) -> Unit) {
+    val c = LocalContext.current
+    var shared by remember { mutableStateOf(SystemReader.enabled(c)) }
+    fun switchTo(value: Boolean) {
+        runCatching { SystemReader.configure(c,value) }
+            .onFailure { report(it.message ?: "Nie udało się zmienić ustawienia TTS") }
+        shared = SystemReader.enabled(c)
+    }
+    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+        Switch(checked=shared,onCheckedChange={ switchTo(it) })
+        Text(" Udostępnij głos Multi8 #$sid aplikacjom Androida")
+    }
+    if (shared) {
+        Text("Inne aplikacje mogą generować mowę wybranym głosem fabrycznym. Zmiana głosu działa od następnej wypowiedzi.")
+        TextButton(onClick={
+            runCatching { c.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS")) }
+                .onFailure { report("W ustawieniach Androida wyszukaj Synteza mowy i wybierz Lektor AI • Piper Multi8 PL.") }
+        }) { Text("Wybierz Lektor AI • Piper Multi8 PL w Androidzie") }
     }
 }

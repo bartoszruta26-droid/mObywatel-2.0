@@ -27,6 +27,22 @@ class Multi8SimpleTest {
         assertEquals(123,multi8FixedLength("GPU_FIXED_XNN") { 123 })
         assertEquals(listOf("CPU"),extendedMulti8Engines(listOf("CPU")))
     }
+    @Test fun rejectsUnpreparedDspAndClassifiesFailures() {
+        val options = extendedMulti8Engines(listOf("CPU","DSP","QNN","DSP_FIXED","GPU","XNNPACK"))
+        assertEquals(listOf("CPU","XNNPACK","GPU_FIXED","GPU_FIXED_XNN"),options)
+        assertNotNull(multi8Incompatibility("Failed to finalize QNN graph"))
+        assertNotNull(multi8Incompatibility("Brak operatorów DSP w profilu"))
+        assertNull(multi8Incompatibility("Za mało wolnej pamięci"))
+    }
+
+    @Test fun stockSidSurvivesAndroidProsody() {
+        for (sid in 0..7) {
+            val cue = ReaderStyle(slot=6,dialogue=1).asStock(sid).forPhrase("Próba.").copy(pitch=2f)
+            assertEquals(sid, cue.stockSid)
+            assertEquals(0f, cue.dspStrength,0f)
+        }
+    }
+
     @Test fun excludesFailedPadProviders() {
         assertEquals(listOf("CPU","XNNPACK","NNAPI"),stockEngines(
             listOf("GPU","GPU_FIXED","QNN","NNAPI","CPU","XNNPACK","DSP")))
