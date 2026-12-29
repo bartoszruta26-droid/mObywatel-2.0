@@ -6,6 +6,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Multi8Test {
+    @Test fun onlyCommittedIntactContextsCanBeReopened() {
+        val root = java.nio.file.Files.createTempDirectory("multi8").toFile()
+        try {
+            val a = Multi8Context(root,"GPU:40")
+            assertTrue(a.begin())
+            a.output.writeText("onnx")
+            assertNull(a.lookup())
+            assertTrue(a.publish())
+            assertNull(Multi8Context(root,"DSP:40").lookup())
+            val hit = checkNotNull(Multi8Context(root,"GPU:40").lookup())
+            assertEquals("onnx",hit.readText())
+            hit.writeText("xxxx")
+            assertNull(a.lookup())
+            for (i in 1..5) {
+                val ctx = Multi8Context(root,"DSP:$i")
+                assertTrue(ctx.begin())
+                ctx.output.writeText("onnx")
+                assertTrue(ctx.publish())
+            }
+            assertEquals(3,root.listFiles()!!.size)
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun exactInputSizesOnlyForSpecializedSessions() {
         for (mode in listOf("CPU","XNNPACK","NNAPI","NNAPI_FP16","GPU","DSP","QNN")) {
             assertNull(multi8FixedLength(mode) { error("unexpected phonemization") })

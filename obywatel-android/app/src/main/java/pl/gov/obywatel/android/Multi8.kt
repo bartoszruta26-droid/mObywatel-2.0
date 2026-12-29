@@ -24,6 +24,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
 
     private val split = backend.startsWith("DEC_")
     private val workerCount = threads.coerceIn(1,7)
+    private val contextRoot = File(cache,"multi8-qnn-v1")
     private var decoderPath: File? = null
     private var decoder: OrtSession? = null
     private val decoderCache = linkedMapOf<Long, Pair<OrtSession, String>>()
@@ -147,6 +148,32 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
 
     private fun decode(z: OnnxTensor, voice: OnnxTensor, run: OrtSession.RunOptions?): FloatArray {
         val frames = z.info.shape.last()
+        multi8Samples(frames)
+        val original = checkNotNull(decoderPath)
+        if (backend == "DEC_NNAPI" || frames in decoderCache)
+            return decodeGraph(z,voice,run,original,null,null)
+        val qdq = File(folder,"qdq/decoder-$frames.onnx")
+        val source = if (backend in listOf("DEC_QNN","DEC_DSP") && qdq.isFile) qdq else original
+        val disk = Multi8Context(contextRoot, listOf(backend,frames,workerCount,
+            android.os.Build.FINGERPRINT,BuildConfig.VERSION_CODE,env.toString(),folder.parentFile?.absolutePath,
+            if (source == original) "00fb2f3b12ba9ed53992e0fe163b783ee747a90ba6ce20b6a3c6337d3ebdba90"
+            else multi8Digest(source)).joinToString("|"))
+        try {
+            val hit = disk.lookup()
+            if (hit != null || disk.begin())
+                return decodeGraph(z,voice,run,source,disk,hit)
+        } catch (e: Exception) {
+            if (e is CancellationException || Thread.currentThread().isInterrupted ||
+                e.message?.contains("terminate",true)==true) throw e
+            android.util.Log.w("Multi8","$backend frames=$frames • ponawiam bez pamięci QNN",e)
+            disk.invalidate()
+        } finally { disk.discard() }
+        return decodeGraph(z,voice,run,source,null,null)
+    }
+
+    private fun decodeGraph(z: OnnxTensor, voice: OnnxTensor, run: OrtSession.RunOptions?,
+                            source: File, disk: Multi8Context?, hit: File?): FloatArray {
+        val frames = z.info.shape.last()
         val samples = multi8Samples(frames)
         require(z.info.shape.contentEquals(longArrayOf(1,192,frames)))
         require(voice.info.shape.contentEquals(longArrayOf(1,512,1)))
@@ -174,11 +201,16 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 config.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
                 when (backend) {
                     "DEC_NNAPI" -> config.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED))
-                    "DEC_GPU","DEC_DSP" -> QnnHtp.register(config,backend.removePrefix("DEC_"))
+                    "DEC_GPU","DEC_DSP","DEC_QNN" -> QnnHtp.register(config,backend.removePrefix("DEC_"))
                     else -> error("Nieznany dekoder")
                 }
                 config.enableProfiling(File(dir,"decoder").path)
-                env.createSession(checkNotNull(decoderPath).path,config).also { session ->
+                if (disk != null && hit == null) {
+                    config.addConfigEntry("ep.context_enable","1")
+                    config.addConfigEntry("ep.context_embed_mode","1")
+                    config.addConfigEntry("ep.context_file_path",disk.output.absolutePath)
+                }
+                env.createSession((hit ?: source).path,config).also { session ->
                     try {
                         val latent = (session.inputInfo.getValue("/Mul_7_output_0").info as TensorInfo).shape
                         val conditioning = (session.inputInfo.getValue("/Unsqueeze_output_0").info as TensorInfo).shape
@@ -204,6 +236,12 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         }
         check(pcm.all { it.isFinite() } && pcm.hasReaderSignal())
             verifyProvider(active)
+            if (disk != null) {
+                if (hit != null) providerReport += " • kontekst z dysku"
+                else if (runCatching { disk.publish() }.onFailure {
+                    android.util.Log.w("Multi8","Zapis kontekstu QNN",it)
+                }.getOrDefault(false)) providerReport += " • zapisano kontekst"
+            }
             decoderCache[frames] = active to providerReport
             return pcm
         } finally {
@@ -357,7 +395,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             return listOf("CPU") +
                 (if ("XNNPACK" in available) listOf("XNNPACK") else emptyList()) +
                 (if ("NNAPI" in available) listOf("NNAPI","NNAPI_FP16","NNAPI_FIXED") else emptyList()) +
-                (if (QnnHtp.available()) listOf("GPU_FIXED","DEC_GPU","DEC_DSP") else emptyList())
+                (if (QnnHtp.available()) listOf("GPU_FIXED","DEC_GPU","DEC_DSP","DEC_QNN") else emptyList())
         }
 
         suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle, bindings: MutableMap<Int,PiperSource>? = null): Pair<FloatArray, String> =
@@ -372,9 +410,11 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val requested = when (style.backend) {
                         "PIPER_AUTO" -> pref(c).getString(stockKey(),null)?.takeIf {
                             it in available
+                        } ?: listOf("DEC_GPU","DEC_DSP","DEC_QNN","NNAPI","XNNPACK").firstOrNull {
+                            it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime()
                         } ?: "CPU"
                         "AUTO" -> pref(c).getString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", null)
-                            ?.takeIf { it in available } ?: listOf("NNAPI","XNNPACK").firstOrNull { it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime() } ?: "CPU"
+                            ?.takeIf { it in available } ?: listOf("DEC_GPU","DEC_DSP","DEC_QNN","NNAPI","XNNPACK").firstOrNull { it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime() } ?: "CPU"
                         "PAD" -> "NNAPI"
                         else -> style.backend
                     }
