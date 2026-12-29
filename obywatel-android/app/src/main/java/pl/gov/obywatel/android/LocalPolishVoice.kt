@@ -675,22 +675,50 @@ internal object LocalPolishVoice {
             val target = Session(false).use { session ->
                 speakerProfile(c, session, style, style, mutableListOf(), null, progress).tensor(2).samples()
             }
-            val scores = open(c, "speech_encoder", style).use { encoder ->
+            val vectors = open(c, "speech_encoder", style).use { encoder ->
                 voices.mapIndexed { index, clip ->
                     ensureActive()
                     progress("Porównanie z profilem • ${index+1}/8")
                     floats(clip, 1L, clip.size.toLong()).use { audio ->
                         encoder.run(mapOf("audio_values" to audio)).use { result ->
-                            voiceCosine(target, result.tensor(2).samples())
+                            result.tensor(2).samples()
                         }
                     }
                 }
             }
             ensureActive()
             check(!SystemReader.enabled(c) && c.readerStyle().slot == slot) { "Zmieniono profil" }
+            val scores = vectors.map { voiceCosine(target, it) }
             val best = scores.indices.maxByOrNull { scores[it] }!!
-            Multi8.activate(c, slot, best)
-            scores
+            var blend: DoubleArray? = null
+            val validation = try {
+                progress("Uczenie wag ośmiu mówców")
+                val fitted = multi8Fit(vectors, target)
+                val test = "W niedzielę zrobimy zakupy. Czy masz jeszcze trochę czasu?"
+                progress("Sprawdzanie barwy na nowym zdaniu")
+                val base = Multi8.audio(c, test, best)
+                ensureActive()
+                val mixed = Multi8.audio(c, test, best, fitted)
+                val quality = open(c, "speech_encoder", style).use { encoder ->
+                    listOf(base, mixed).map { clip ->
+                        ensureActive()
+                        floats(clip, 1L, clip.size.toLong()).use { audio ->
+                            encoder.run(mapOf("audio_values" to audio)).use { result ->
+                                voiceCosine(target, result.tensor(2).samples())
+                            }
+                        }
+                    }
+                }
+                if (quality[1] > quality[0] + 0.005) blend = fitted
+                String.format(java.util.Locale.ROOT, "Próba kontrolna • głos %.3f, mieszanka %.3f. ",
+                    quality[0], quality[1])
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { "Pominięto mieszankę • ${e.message?.take(100)}. " }
+            catch (_: LinkageError) { "Brak obsługi mieszanki w ONNX. " }
+            ensureActive()
+            check(!SystemReader.enabled(c) && c.readerStyle().slot == slot)
+            Multi8.activate(c, slot, best, blend)
+            scores to (validation + if (blend == null) "Wybrano pojedynczy głos." else "Zapisano wyuczone wagi mieszanki.")
         }
     }
 

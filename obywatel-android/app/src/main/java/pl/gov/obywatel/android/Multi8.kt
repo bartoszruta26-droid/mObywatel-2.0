@@ -17,10 +17,12 @@ import java.util.UUID
 import java.util.zip.ZipInputStream
 import kotlin.math.*
 
-internal class Multi8 private constructor(private val folder: File) : AutoCloseable {
+internal class Multi8 private constructor(private val folder: File, sid: Int = 0, weights: DoubleArray? = null) : AutoCloseable {
     private val env = OrtEnvironment.getEnvironment()
     private val alphabet: Map<String, Long>
     private val model: OrtSession
+
+    private var table: OnnxTensor? = null
 
     init {
         val json = JSONObject(File(folder, "voice.onnx.json").readText())
@@ -30,10 +32,26 @@ internal class Multi8 private constructor(private val folder: File) : AutoClosea
         alphabet = ids.keys().asSequence().associateWith { key ->
             ids.getJSONArray(key).getLong(0).also { require(it in 0L..255L) }
         }
-        model = OrtSession.SessionOptions().use {
-            it.setIntraOpNumThreads(4)
-            it.setMemoryPatternOptimization(false)
-            env.createSession(File(folder, "voice.onnx").path, it)
+        val file = File(folder, "voice.onnx")
+        model = try {
+            OrtSession.SessionOptions().use { options ->
+                options.setIntraOpNumThreads(4)
+                options.setMemoryPatternOptimization(false)
+                if (weights != null) {
+                    val (name, rows) = Multi8Table.read(file)
+                    val data = java.nio.ByteBuffer.allocateDirect(rows.size * 4)
+                        .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
+                    data.put(multi8Mix(rows, sid, weights))
+                    data.rewind()
+                    val tensor = OnnxTensor.createTensor(env, data, longArrayOf(8L, rows.size / 8L))
+                    table = tensor
+                    options.addInitializer(name, tensor)
+                }
+                env.createSession(file.path, options)
+            }
+        } catch (e: Throwable) {
+            table?.close()
+            throw e
         }
     }
 
@@ -63,17 +81,17 @@ internal class Multi8 private constructor(private val folder: File) : AutoClosea
             }
         }
     }
-    override fun close() = model.close()
+    override fun close() { try { model.close() } finally { table?.close() } }
 
     companion object {
         const val ENGINE = "internal:multi8-pl-high"
         const val PHRASE = "Dzień dobry. Dzisiaj rano poszliśmy na spacer, a potem wróciliśmy do domu."
         private const val URL = "https://huggingface.co/fox3000foxy/piper-voices-collection/resolve/" +
             "81171151d112ec74568eaa21f4dcefa4cd69aad2/drewThomasson--Pipertts/content_piper_src_python_multi8plen147.onnx.onnx"
-        fun activate(c: Context, slot: Int, sid: Int) {
+        fun activate(c: Context, slot: Int, sid: Int, weights: DoubleArray? = null) {
             require(sid in 0..7 && installed(c) && LocalPolishVoice.hasVoice(c, slot))
             PiperLibrary.select(c, slot, null)
-            PiperSource.save(c, slot, PiperSource(ENGINE, sid.toString()))
+            PiperSource.save(c, slot, PiperSource(ENGINE, sid.toString() + (weights?.joinToString(",", "|") ?: "")))
         }
 
         private val gate = Mutex()
@@ -121,10 +139,10 @@ internal class Multi8 private constructor(private val folder: File) : AutoClosea
             }
         }
 
-        suspend fun audio(c: Context, text: String, sid: Int) = withContext(Dispatchers.Default) {
+        suspend fun audio(c: Context, text: String, sid: Int, weights: DoubleArray? = null) = withContext(Dispatchers.Default) {
             gate.withLock {
                 check(installed(c)) { "Pobierz Multi8 High" }
-                Multi8(dir(c)).use { it.speak(text, sid) }
+                Multi8(dir(c), sid, weights).use { it.speak(text, sid) }
             }
         }
 

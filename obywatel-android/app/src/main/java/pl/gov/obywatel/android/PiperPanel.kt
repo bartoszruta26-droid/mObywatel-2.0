@@ -227,7 +227,7 @@ internal fun Multi8Panel(slot: Int, consent: Boolean, busy: Boolean, shared: Boo
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     val current = PiperSource.read(c, slot)?.takeIf { it.engine == Multi8.ENGINE }
-    var sid by remember(slot, current) { mutableStateOf(current?.voice ?: "0") }
+    var sid by remember(slot, current) { mutableStateOf(current?.speaker ?: "0") }
     var status by remember(slot) { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
     val usable = !shared && !busy
@@ -246,7 +246,7 @@ internal fun Multi8Panel(slot: Int, consent: Boolean, busy: Boolean, shared: Boo
     }
 
     Text("Multi8 High • polski • 8 głosów")
-    if (current != null) Text("Profil ${slot+1} • Multi8 #${current.voice} z barwą Chatterbox")
+    if (current != null) Text("Profil ${slot+1} • Multi8 #${current.speaker} z barwą Chatterbox${if (current.blend != null) " • wyuczona mieszanka" else ""}")
     if (shared) Text("Przed zmianami wyłącz udostępnianie głosu Androidowi.")
     if (!Multi8.installed(c)) {
         OutlinedButton(enabled = usable, onClick = { launchTask {
@@ -267,20 +267,20 @@ internal fun Multi8Panel(slot: Int, consent: Boolean, busy: Boolean, shared: Boo
                 "Odtworzono Multi8 #$sid bez zmiany barwy"
             } finally { file.delete() }
         } }) { Text("Odsłuchaj głos bazowy") }
-        Text("Dopasowanie porówna osiem głosów z wektorem ze wszystkich nagrań. Zapisze najlepszy wariant w profilu. Wagi Piper pozostaną bez zmian.")
+        Text("Dopasowanie porówna osiem głosów z wektorem ze wszystkich nagrań. Uczy proporcji głosów i sprawdza je na innym zdaniu. Gdy mieszanka nie poprawi wyniku, zapisuje jeden głos. Model bazowy pozostaje bez zmian.")
         if (!canFit && usable) Text("Pobierz Chatterbox, zapisz nagrania i zaznacz zgodę na używanie głosu.")
         OutlinedButton(enabled = canFit, onClick = { launchTask {
-            val scores = LocalPolishVoice.fitMulti8(c, slot) { status = it }
+            val (scores, result) = LocalPolishVoice.fitMulti8(c, slot) { status = it }
             val order = scores.indices.sortedByDescending { scores[it] }
             sid = order.first().toString()
-            "Zapisano #$sid • podobieństwo wektorów (−1 do 1) • " +
+            "$result Baza #$sid • podobieństwo wektorów (−1 do 1) • " +
                 order.joinToString { String.format(Locale.ROOT, "#%d %.3f", it, scores[it]) }
         } }) { Text("Dopasuj do moich nagrań i zapisz") }
         OutlinedButton(enabled = canFit, onClick = {
             Multi8.activate(c, slot, sid.toInt())
             status = "Zapisano Multi8 #$sid"
             refresh()
-        }) { Text("Użyj #$sid z moją barwą") }
+        }) { Text("Użyj #$sid z moją barwą bez mieszanki") }
         if (current != null) {
             Text("Wybierz język polski i „Odsłuchaj wybrany głos”. Po dodaniu nagrań możesz ponowić dopasowanie.")
             TextButton(enabled = usable, onClick = {

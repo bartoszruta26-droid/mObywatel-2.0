@@ -14,6 +14,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal data class PiperSource(val engine: String, val voice: String) {
+    val speaker get() = voice.substringBefore('|')
+    val blend get() = voice.substringAfter('|', "").takeIf { it.isNotBlank() }
+        ?.split(',')?.map { it.toDouble() }?.toDoubleArray()
+
     fun usable(ownPackage: String) = engine.isNotBlank() && engine != ownPackage && voice.isNotBlank()
 
     companion object {
@@ -33,7 +37,7 @@ internal data class PiperSource(val engine: String, val voice: String) {
 
     suspend fun audio(c: Context, text: String): FloatArray = withContext(Dispatchers.IO) {
         check(usable(c.packageName)) { "Wybierz zewnętrzny silnik Piper i głos offline" }
-        if (engine == Multi8.ENGINE) return@withContext Multi8.audio(c, text, voice.toInt())
+        if (engine == Multi8.ENGINE) return@withContext Multi8.audio(c, text, speaker.toInt(), blend)
         val file = File.createTempFile("piper-source-", ".wav", c.cacheDir)
         try {
             c.withSpeech(engine) { tts ->
