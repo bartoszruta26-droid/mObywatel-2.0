@@ -468,11 +468,12 @@ internal object LocalPolishVoice {
                             embedInputs["exaggeration"] = strength
                             val singleInput = LongArray(1)
                             val singlePosition = LongArray(1)
+                            val generationMemory = android.app.ActivityManager.MemoryInfo()
+                            val generationManager = c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
                             for (step in 0 until limit) {
                                 if (step % 8 == 0) {
-                                    val memory = android.app.ActivityManager.MemoryInfo()
-                                    (c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(memory)
-                                    check(!memory.lowMemory && memory.availMem > memory.threshold) {
+                                    generationManager.getMemoryInfo(generationMemory)
+                                    check(!generationMemory.lowMemory && generationMemory.availMem > generationMemory.threshold) {
                                         "Generacja Chatterbox przerwana z powodu niedoboru RAM"
                                     }
                                 }
