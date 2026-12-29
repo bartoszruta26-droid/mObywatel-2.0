@@ -122,12 +122,14 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         try {
             supervisorScope {
                 var flacMode = folder == null && job.highQuality &&
-                    getSharedPreferences("reader_voice",0).getBoolean("flacPlayback",true)
+                    (fixed.stockSid != null || getSharedPreferences("reader_voice",0).getBoolean("flacPlayback",true))
                 suspend fun prepareOne(i: Int): Pair<File, Long> = withContext(Dispatchers.Default) {
                     val started = android.os.SystemClock.elapsedRealtime()
                     val part = parts[i]
                     val file = File(folder ?: scratch!!, "$i.wav")
-                    val selected = fixed.forPhrase(part).copy(slot=fixed.slot)
+                    val activeStyle = if (folder == null && fixed.stockSid != null)
+                        this@renderSpeech.stockStyle() else fixed
+                    val selected = activeStyle.forPhrase(part).copy(slot=activeStyle.slot)
                     try {
                         LocalPolishVoice.readSelected(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
                         val hq = folder != null || job.highQuality

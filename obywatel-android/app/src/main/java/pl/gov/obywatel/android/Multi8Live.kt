@@ -12,20 +12,20 @@ import java.io.File
 
 private val previewGate = Mutex()
 
-internal fun multi8PreviewKey(style: ReaderStyle) = listOf(style.slot, style.rate,
+internal fun multi8PreviewKey(style: ReaderStyle) = listOf(style.stockSid,style.slot, style.rate,
     style.emotion, style.piperNoise, style.piperRhythm, style.piperBlend, style.backend, style.threads)
 
 @Composable
 internal fun Multi8Live(style: ReaderStyle, studio: Boolean, allowed: Boolean, revision: Int) {
     val context = LocalContext.current
     if (!allowed || ReaderControl.status.value.isNotBlank() || !Multi8.installed(context)) return
-    val voice = Multi8.selected(context,style.slot).voice
+    val voice = style.stockSid?.toString() ?: Multi8.selected(context,style.slot).voice
     var live by remember(style.slot,voice,revision) { mutableStateOf(false) }
     TextButton(onClick = { live = !live }) {
         Text(if (live) "Wyłącz odsłuch suwaków" else "Włącz odsłuch suwaków")
     }
     if (!live) return
-    val phrase = "Dzień dobry, tak brzmi mój głos."
+    val phrase = "Dzień dobry, tak brzmi wybrany głos."
     val cache = remember(voice,revision,multi8PreviewKey(style)) { arrayOfNulls<FloatArray>(1) }
     var message by remember { mutableStateOf("") }
     Text(message)

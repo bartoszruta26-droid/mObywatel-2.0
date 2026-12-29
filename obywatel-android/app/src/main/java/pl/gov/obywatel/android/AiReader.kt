@@ -41,8 +41,7 @@ internal fun ReaderChoice(label: String, value: String, options: Map<String, Str
 
 @Composable
 internal fun AiReaderPanel(text: String) {
-    var imported by remember(text) { mutableStateOf<String?>(null) }
-    ReaderBody(imported ?: text, imported != null) { imported = it }
+    SimpleMulti8Reader(text)
 }
 
 @Composable
@@ -825,7 +824,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
 }
 
 @Composable
-private fun VoiceMasteringPanel(value: VoiceMastering, busy: Boolean, change: (VoiceMastering) -> Unit) {
+internal fun VoiceMasteringPanel(value: VoiceMastering, busy: Boolean, change: (VoiceMastering) -> Unit) {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = !open }) { Text("Korektor parametryczny i mastering mowy" + if (open) " ▴" else " ▾") }
     if (!open) return

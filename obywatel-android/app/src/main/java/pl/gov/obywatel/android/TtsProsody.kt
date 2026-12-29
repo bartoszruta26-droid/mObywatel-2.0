@@ -80,6 +80,7 @@ internal object TtsProsody {
     }
 
     fun apply(c: Context, s: ReaderStyle): ReaderStyle {
+        if (s.stockSid != null) return s
         val raw = c.getSharedPreferences("reader_voice",0).getString("dsp-${s.slot}",null) ?: return s
         return runCatching {
             val j = JSONObject(raw)

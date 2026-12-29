@@ -83,11 +83,13 @@ internal data class ReaderStyle(
     val cast: Map<String, Int> = emptyMap(), val rate: Float = 1f, val gain: Int = 0,
     val piperNoise: Float = .3f, val piperRhythm: Float = .3f, val piperBlend: Float = 1f,
     val sentenceGap: Int = 0, val ssmlMode: String = "AUTO", val readMode: String = "AUTO", val bufferSec: Int = 3, val lastRtf: Float = 1f,
-    val pitchMatch: Float = 1f, val dspStrength: Float = .36f, val mastering: VoiceMastering = VoiceMastering()
+    val pitchMatch: Float = 1f, val dspStrength: Float = .36f, val mastering: VoiceMastering = VoiceMastering(), val stockSid: Int? = null
 )
 
-internal fun Context.readerStyle(): ReaderStyle {
-    val p = getSharedPreferences("reader_voice", 0)
+internal fun Context.readerStyle() = readerStyle("reader_voice")
+
+internal fun Context.readerStyle(store: String): ReaderStyle {
+    val p = getSharedPreferences(store, 0)
     return ReaderStyle(sentenceGap=p.getInt("sentenceGap",0).coerceIn(0,1200),ssmlMode=p.getString("ssmlMode","AUTO") ?: "AUTO",readMode=p.getString("readingMode","AUTO") ?: "AUTO", bufferSec=p.getInt("bufferSec",3).coerceIn(2,10),
         pitchMatch=p.getFloat("pitchMatch",1f).coerceIn(0f,1f), lastRtf=p.getFloat("readerRtf",1f), dspStrength=p.getFloat("dspStrength",.36f), resume = p.getBoolean("resume", false), emotion = p.getFloat("emotion", .5f), pitch = p.getFloat("pitch", 0f),
         warmth = p.getFloat("warmth", 0f), pause = p.getInt("pause", 0), breath = p.getInt("breath", 0),
@@ -100,8 +102,10 @@ internal fun Context.readerStyle(): ReaderStyle {
         piperBlend = p.getFloat("piperBlend", 1f).coerceIn(0f, 1f), mastering = VoiceMastering.load(p))
 }
 
-internal fun Context.saveStyle(s: ReaderStyle) {
-    val edit = getSharedPreferences("reader_voice", 0).edit()
+internal fun Context.saveStyle(s: ReaderStyle) = saveStyle(s, "reader_voice")
+
+internal fun Context.saveStyle(s: ReaderStyle, store: String) {
+    val edit = getSharedPreferences(store, 0).edit()
     s.mastering.save(edit)
     edit.putFloat("pitchMatch",s.pitchMatch).putInt("sentenceGap",s.sentenceGap).putString("ssmlMode",s.ssmlMode).putString("readingMode",s.readMode).putInt("bufferSec",s.bufferSec).putFloat("dspStrength",s.dspStrength)
     edit.putFloat("emotion", s.emotion)

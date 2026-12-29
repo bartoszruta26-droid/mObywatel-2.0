@@ -1,0 +1,149 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.*
+
+private const val STOCK = "piper_multi8_simple"
+internal fun ReaderStyle.asStock(sid: Int) = copy(stockSid=sid.coerceIn(0,7),
+    backend="PIPER_AUTO", slot=0, dialogue=-1, cast=emptyMap(), dspStrength=0f,
+    piperBlend=0f, ssmlMode="LOCAL", neural=false, resume=false, timer=0)
+
+internal fun Context.stockStyle() = readerStyle(STOCK).asStock(
+    getSharedPreferences(STOCK,0).getInt("sid",0))
+
+@Composable
+internal fun SimpleMulti8Reader(source: String) {
+    val c = LocalContext.current
+    val p = remember { c.getSharedPreferences(STOCK,0) }
+    val scope = rememberCoroutineScope()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var text by remember(source) { mutableStateOf(source) }
+    var style by remember { mutableStateOf(c.stockStyle()) }
+    var hq by remember { mutableStateOf(p.getBoolean("hq",true)) }
+    var ready by remember { mutableStateOf(Multi8.installed(c)) }
+    var status by remember { mutableStateOf("") }
+    var task by remember { mutableStateOf<Job?>(null) }
+    var format by remember { mutableStateOf(AudioExport.FLAC) }
+    var pending by remember { mutableStateOf<Pair<ReadingJob,AudioExport>?>(null) }
+    val busy = task != null || pending != null
+    val playing = ReaderControl.status.value.isNotBlank()
+    fun update(next: ReaderStyle) {
+        style = next
+        p.edit().putInt("sid",checkNotNull(next.stockSid)).apply()
+        c.saveStyle(next,STOCK)
+    }
+    fun request() = ReadingJob(text,"","","pl","",1f,hq,true,true,"",style)
+    fun runTask(work: suspend () -> String) {
+        if (task != null) return
+        task = scope.launch(start=CoroutineStart.LAZY) {
+            try { status = work() }
+            catch (e: CancellationException) { status="Przerwano"; throw e }
+            catch (e: Exception) { status=e.message ?: "Błąd lektora" }
+            catch (_: LinkageError) { status="Brak biblioteki audio" }
+            finally { task=null }
+        }
+        task?.start()
+    }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) { uri ->
+        val snapshot = pending
+        pending = null
+        if (uri != null && snapshot != null) runTask {
+            c.exportSpeech(snapshot.first,snapshot.second,uri) { status=it }
+            "Zapisano ${snapshot.second}"
+        }
+    }
+    Column {
+        OutlinedButton(onClick={ expanded=!expanded }) { Text(if (expanded) "Lektor AI ▴" else "Lektor AI ▾") }
+        if (!expanded) return@Column
+        Text("Piper Multi8 • polski",style=MaterialTheme.typography.titleMedium)
+        if (status.isNotBlank()) Text(status)
+        if (task != null) TextButton(onClick={task?.cancel()}) { Text("Przerwij") }
+        if (!ready) {
+            Button(enabled=!busy,onClick={ runTask {
+                Multi8.install(c) { status="Pobieranie Multi8 • $it%" }
+                ready=Multi8.installed(c)
+                "Zainstalowano Multi8"
+            } }) { Text("Pobierz Multi8 • 128 MB") }
+            return@Column
+        }
+        OutlinedTextField(text,{ text=it },modifier=Modifier.fillMaxWidth(),maxLines=6,
+            label={Text("Tekst do czytania")})
+        if (text!=source) TextButton(onClick={text=source}) { Text("Przywróć tekst z aplikacji") }
+        ReaderChoice("Głos",style.stockSid.toString(),(0..7).associate { "$it" to "Multi8 #$it" }) {
+            update(style.asStock(it.toInt()))
+        }
+        fun command(action: String) {
+            status=""
+            runCatching { ReaderControl.send(c,action,if (action=="play") request() else null) }
+                .onFailure { status="Nie można uruchomić odczytu" }
+        }
+        Row {
+            Button(enabled=!busy && text.isNotBlank(),onClick={command("play")}) { Text("Czytaj") }
+            TextButton(onClick={command("stop")}) { Text("Stop") }
+        }
+        if (playing) {
+            Row {
+                TextButton(onClick={command("pause")}) { Text("Pauza") }
+                TextButton(onClick={command("resume")}) { Text("Wznów") }
+            }
+            Text(ReaderControl.status.value)
+            Text(ReaderControl.sentence.value,maxLines=3)
+            Text(ReaderControl.quality.value)
+            Text("Zmiany obejmą fragmenty, które nie zostały jeszcze przygotowane.")
+        }
+        Row {
+            Switch(checked=hq,enabled=!busy && !playing,onCheckedChange={
+                hq=it
+                p.edit().putBoolean("hq",it).apply()
+            })
+            Text(" SoXR HQ • odczyt FLAC")
+        }
+        Multi8Live(style,hq,!busy,0)
+        SimpleToneSliders(style,::update)
+        VoiceMasteringPanel(style.mastering,busy) { update(style.copy(mastering=it)) }
+        TextButton(onClick={update(ReaderStyle().asStock(style.stockSid ?: 0))}) { Text("Przywróć neutralne brzmienie") }
+        ReaderDetails("Wydajność • ${Multi8.stockEngine(c) ?: "CPU"}") {
+            Text("Test porównuje CPU, XNNPACK i dostępne warianty NNAPI. Niższy RTF oznacza szybszy odczyt.")
+            OutlinedButton(enabled=!busy && !playing,onClick={runTask {
+                Multi8.stockBenchmark(c,style) { status=it }
+            }}) { Text("Wybierz najszybszy silnik") }
+        }
+        Text("Zapis pliku audio",style=MaterialTheme.typography.titleMedium)
+        if (!busy) ReaderChoice("Format",format.name,AudioExport.entries.associate { it.name to it.name }) {
+            format=AudioExport.valueOf(it)
+        }
+        Button(enabled=!busy && !playing && text.isNotBlank(),onClick={
+            pending=request() to format
+            runCatching { save.launch("Lektor.${format.name.lowercase()}") }
+                .onFailure { pending=null; status="Brak aplikacji zapisu" }
+        }) { Text("Zapisz $format") }
+    }
+}
+
+@Composable
+private fun SimpleToneSliders(s: ReaderStyle, change:(ReaderStyle)->Unit) {
+    @Composable fun control(name:String, v:Float, range:ClosedFloatingPointRange<Float>, set:(Float)->Unit) {
+        Text(name+" • "+String.format(java.util.Locale.forLanguageTag("pl"),"%.2f",v))
+        Slider(value=v.coerceIn(range),valueRange=range,onValueChange=set)
+    }
+    control("Tempo",s.rate,.5f..2f) { change(s.copy(rate=it)) }
+    control("Wysokość w półtonach",s.pitch,-4f..4f) { change(s.copy(pitch=it)) }
+    control("Ciepło",s.warmth,-4f..4f) { change(s.copy(warmth=it)) }
+    control("Głośność (dB)",s.gain.toFloat(),-18f..6f) { change(s.copy(gain=it.toInt())) }
+    control("Ekspresja",s.emotion,.1f..1f) { change(s.copy(emotion=it)) }
+    control("Zmienność barwy",s.piperNoise,0f..1.2f) { change(s.copy(piperNoise=it)) }
+    control("Zmienność rytmu",s.piperRhythm,0f..1.2f) { change(s.copy(piperRhythm=it)) }
+    control("Dodatkowa pauza (ms)",s.sentenceGap.toFloat(),0f..1000f) {
+        change(s.copy(sentenceGap=it.toInt()))
+    }
+}

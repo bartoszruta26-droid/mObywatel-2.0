@@ -262,11 +262,15 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             withContext(Dispatchers.Default) {
                 gate.withLock {
                     check(installed(c)) { "Pobierz Multi8 High" }
-                    val chosen = bindings?.getOrPut(style.slot) { selected(c, style.slot) } ?: selected(c, style.slot)
+                    val chosen = style.stockSid?.let { PiperSource(ENGINE,it.toString()) }
+                        ?: bindings?.getOrPut(style.slot) { selected(c, style.slot) } ?: selected(c, style.slot)
                     val sid = chosen.speaker.toInt()
                     val blend = multi8Strength(sid, chosen.blend, style.piperBlend)
                     val available = backends()
                     val requested = when (style.backend) {
+                        "PIPER_AUTO" -> pref(c).getString(stockKey(),null)?.takeIf {
+                            it in stockEngines(available)
+                        } ?: "CPU"
                         "AUTO" -> pref(c).getString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", null)
                             ?.takeIf { it in available } ?: listOf("NNAPI","GPU","DSP","QNN","XNNPACK").firstOrNull { it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime() } ?: "CPU"
                         "PAD" -> "NNAPI"
@@ -302,6 +306,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     catch (e: Exception) {
                         if (selectedBackend == "CPU") throw e
                         ensureActive()
+                        if (style.backend == "PIPER_AUTO") pref(c).edit().putString(stockKey(),"CPU").apply()
                         cooling[selectedBackend] = android.os.SystemClock.elapsedRealtime() + 120000L
                         session.close()
                         val result = speak("CPU")
@@ -309,6 +314,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     } catch (e: LinkageError) {
                         if (selectedBackend == "CPU") throw e
                         ensureActive()
+                        if (style.backend == "PIPER_AUTO") pref(c).edit().putString(stockKey(),"CPU").apply()
                         cooling[selectedBackend] = android.os.SystemClock.elapsedRealtime() + 120000L
                         session.close()
                         speak("CPU").first to "CPU • brak biblioteki $selectedBackend"
@@ -317,6 +323,10 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
 
         private val tuning = Mutex()
+        private fun stockKey() = "piperStock-v1-${BuildConfig.VERSION_CODE}-${android.os.Build.VERSION.SDK_INT}"
+        fun stockEngine(c: Context) = pref(c).getString(stockKey(),null)
+        suspend fun stockBenchmark(c: Context, style: ReaderStyle, progress: (String)->Unit) =
+            tuning.withLock { measure(c,style,true,progress) }
         private fun profileKey() = "multi8Auto-v3-${BuildConfig.VERSION_CODE}"
         suspend fun calibrate(c: Context, style: ReaderStyle, progress: (String)->Unit) {
             if (style.backend!="AUTO" || pref(c).contains(profileKey())) return
@@ -334,10 +344,12 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
 
         private suspend fun measure(c: Context, style: ReaderStyle, quick: Boolean, progress: (String) -> Unit): String {
             val phrase = if (quick) "Dzień dobry, jak się masz?" else PHRASE
-            val trials = if (quick) 1 else 3
+            val trials = if (quick && style.stockSid == null) 1 else 3
             val results = mutableListOf<Triple<String, Int, Double>>()
             val notes = mutableListOf<String>()
-            for (backend in backends().filterNot { quick && it.endsWith("_FIXED") }) for (workers in (if (!quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
+            val engines = if (style.stockSid != null) stockEngines(backends())
+                else backends().filterNot { quick && it.endsWith("_FIXED") }
+            for (backend in engines) for (workers in (if (!quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
                 currentCoroutineContext().ensureActive()
                 progress("Pomiar $backend • inicjalizacja i synteza")
                 try {
@@ -377,6 +389,14 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
             currentCoroutineContext().ensureActive()
             val best = results.minByOrNull { it.third } ?: error("Żaden backend nie zadziałał")
+            if (style.stockSid != null) {
+                val cpu = results.firstOrNull { it.first == "CPU" }
+                val winner = if (cpu != null && best.third >= cpu.third * .95) cpu else best
+                pref(c).edit().putString(stockKey(),winner.first).apply()
+                return "Wybrano ${winner.first} • " + results.joinToString { (name, _, rtf) ->
+                    name + " " + java.lang.String.format(java.util.Locale.ROOT,"%.2f",rtf)
+                }
+            }
             pref(c).edit().putString("multi8LastReport",notes.joinToString(" | ")).putString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", best.first)
                 .putInt("multi8Workers-${BuildConfig.VERSION_CODE}",best.second).apply()
             return "AUTO: ${best.first} • wątki ${best.second} • " + notes.joinToString(" | ")
@@ -435,3 +455,6 @@ internal fun multi8TrialText(attempt: Int) = when (attempt) {
     3 -> Multi8.PHRASE
     else -> error("Nieznany numer próby")
 }
+
+internal fun stockEngines(available: List<String>) =
+    listOf("CPU","XNNPACK","NNAPI","NNAPI_FP16").filter { it in available }
