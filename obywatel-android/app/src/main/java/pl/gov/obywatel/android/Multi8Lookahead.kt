@@ -4,14 +4,14 @@ package pl.gov.obywatel.android
 
 import kotlinx.coroutines.*
 
-/** Only the playback coroutine edits the queue. Never run two calls on the shared voice session. */
-internal class Multi8Lookahead<T>(private val scope: CoroutineScope, private val prepare: suspend (Int) -> T) {
+/** Only the playback coroutine edits the queue. Parallel work requires isolated voice sessions. */
+internal class Multi8Lookahead<T>(private val scope: CoroutineScope, private val parallel: Boolean = false, private val prepare: suspend (Int) -> T) {
     private val queue = java.util.ArrayDeque<Pair<Int, Deferred<T>>>()
 
     fun fill(next: Int, end: Int, depth: Int) {
         while (queue.size < depth && next + queue.size < end) {
             val index = next + queue.size
-            val previous = queue.peekLast()?.second
+            val previous = if (parallel) null else queue.peekLast()?.second
             val task = scope.async(Dispatchers.Default) {
                 previous?.await()
                 ensureActive()

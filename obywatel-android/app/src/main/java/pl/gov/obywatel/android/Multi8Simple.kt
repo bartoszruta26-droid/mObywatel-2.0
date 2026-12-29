@@ -108,14 +108,22 @@ internal fun SimpleMulti8Reader(source: String) {
             })
             Text(" SoXR HQ • odczyt FLAC")
         }
+        ReaderChoice("Czytanie",style.readMode,TtsReadingPlanner.modes) {
+            update(style.copy(readMode=it))
+        }
         Multi8Live(style,hq,!busy,0)
         SimpleToneSliders(style,::update)
         VoiceMasteringPanel(style.mastering,busy) { update(style.copy(mastering=it)) }
         TextButton(onClick={update(ReaderStyle(threads=style.threads).asStock(style.stockSid ?: 0))}) { Text("Przywróć neutralne brzmienie") }
         ReaderDetails("Wydajność • ${Multi8.stockEngine(c) ?: "CPU"}") {
+            Text("Przy wolnej pamięci lektor dzieli CPU na dwie grupy. Zmiana liczby wątków obowiązuje od następnego odczytu.")
             Text("Wątki CPU • ${style.threads}")
             Slider(value=style.threads.toFloat(), valueRange=1f..7f, steps=5, enabled=!busy && !playing,
                 onValueChange={update(style.copy(threads=kotlin.math.round(it).toInt().coerceIn(1,7)))})
+            TextButton(enabled=!busy && !playing,onClick={
+                Multi8.selectStockCpu(c)
+                status="Wybrano CPU • podział wątków zależy od pamięci"
+            }) { Text("Użyj CPU i pracy w grupach") }
             Text("Test porównuje CPU, XNNPACK i dostępne warianty NNAPI. Niższy RTF oznacza szybszy odczyt.")
             OutlinedButton(enabled=!busy && !playing,onClick={runTask {
                 Multi8.stockBenchmark(c,style) { status=it }

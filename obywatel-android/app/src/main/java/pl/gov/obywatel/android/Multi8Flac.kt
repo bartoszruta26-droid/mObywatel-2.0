@@ -57,7 +57,7 @@ private class FlacBlock(val indices: IntRange, val file: File, val offsets: List
 
 // Keep only the playing block and its successor. Player ownership stays on Main.
 internal suspend fun playMulti8Flac(dir: File, blocks: List<IntRange>,
-    render: suspend (Int) -> File, mark: suspend (Int) -> Unit
+    groups: String, render: suspend (Int) -> File, mark: suspend (Int) -> Unit
 ) = withContext(Dispatchers.Main.immediate) {
     val owned = mutableSetOf<FlacBlock>()
     suspend fun prepare(indices: IntRange): FlacBlock {
@@ -93,7 +93,7 @@ internal suspend fun playMulti8Flac(dir: File, blocks: List<IntRange>,
                 ensureActive()
                 mark(playing.indices.first)
                 if (!playing.linked) playing.player.start()
-                ReaderControl.quality.value = "FLAC • SoXR HQ • 92 kHz / 24 bity"
+                ReaderControl.quality.value = "FLAC • SoXR HQ • 92 kHz / 24 bity • $groups"
                 val next = blocks.getOrNull(index+1)?.let { range ->
                     async {
                         val upcoming = prepare(range)

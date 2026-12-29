@@ -119,7 +119,9 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         val session = LocalPolishVoice.Session()
         val stream = PcmReader(job.style.bufferSec)
         val fixed = TtsProsody.apply(this,job.style)
+        val workers = Multi8Workers()
         try {
+            if (fixed.stockSid != null && folder == null) workers.open(this,fixed,parts.size-start)
             supervisorScope {
                 var flacMode = folder == null && job.highQuality &&
                     (fixed.stockSid != null || getSharedPreferences("reader_voice",0).getBoolean("flacPlayback",true))
@@ -131,7 +133,14 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         this@renderSpeech.stockStyle() else fixed
                     val selected = activeStyle.forPhrase(part).copy(slot=activeStyle.slot)
                     try {
-                        LocalPolishVoice.readSelected(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
+                        if (workers.parallel) {
+                            check(ReaderScene.language(part,lang) == "pl") { "Multi8 obsługuje język polski" }
+                            val pcm = workers.useNext { model ->
+                                model.cancellableSpeech(ReaderScript.plain(part),checkNotNull(selected.stockSid),selected)
+                            }
+                            ensureActive()
+                            writeVoiceWave(trimPiperSilence(pcm,Multi8.RATE,selected.sentenceGap),file,Multi8.RATE)
+                        } else LocalPolishVoice.readSelected(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
                         val hq = folder != null || job.highQuality
                         try {
                             shapeVoice(file, selected.copy(rate = 1f), part,
@@ -152,10 +161,22 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 if (flacMode) {
                     var announced = false
                     try {
-                        playMulti8Flac(checkNotNull(scratch), flacBlocks(start,parts.size,job.style.bufferSec),
-                            { i -> prepareOne(i).first }) { i ->
-                            before(i, parts.size, ReaderScene.language(parts[i], lang))
-                            announced = true
+                        supervisorScope {
+                            val queue = Multi8Lookahead(this, workers.parallel, ::prepareOne)
+                            val ahead = if (workers.parallel) 3 else 1
+                            try {
+                                playMulti8Flac(checkNotNull(scratch), flacBlocks(start,parts.size,job.style.bufferSec),
+                                    if (workers.parallel) "CPU ${(fixed.threads+1)/2} + ${fixed.threads/2}" else "1 sesja",
+                                    { i ->
+                                        queue.fill(i,parts.size,ahead)
+                                        val file = queue.take(i).await().first
+                                        queue.fill(i+1,parts.size,ahead)
+                                        file
+                                    }) { i ->
+                                    before(i, parts.size, ReaderScene.language(parts[i], lang))
+                                    announced = true
+                                }
+                            } finally { queue.cancel() }
                         }
                         return@supervisorScope
                     } catch (e: CancellationException) { throw e }
@@ -169,7 +190,8 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         flacMode = false
                     }
                 }
-                val pending = Multi8Lookahead(this, ::prepareOne)
+                val pending = Multi8Lookahead(this, workers.parallel, ::prepareOne)
+                if (workers.parallel) pending.fill(start,parts.size,3)
                 try {
                 for (i in start until parts.size) {
                     val language = ReaderScene.language(parts[i], lang)
@@ -218,7 +240,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 } finally { pending.cancel(); stream.close() }
             }
         } finally {
-            try { session.close() } finally { scratch?.deleteRecursively() }
+            try { workers.close() } finally { try { session.close() } finally { scratch?.deleteRecursively() } }
         }
         return
     }

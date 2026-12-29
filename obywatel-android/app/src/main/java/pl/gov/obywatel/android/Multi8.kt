@@ -117,7 +117,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
         }
     }
-    private suspend fun cancellableSpeech(text: String, sid: Int, style: ReaderStyle): FloatArray =
+    internal suspend fun cancellableSpeech(text: String, sid: Int, style: ReaderStyle): FloatArray =
         suspendCancellableCoroutine { continuation ->
             val options = OrtSession.RunOptions()
             var closed = false
@@ -193,6 +193,10 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         }
 
         private val gate = Mutex()
+        suspend fun openCpuWorker(c: Context, threads: Int): Multi8 = gate.withLock {
+            check(installed(c))
+            Multi8(dir(c), threads=threads)
+        }
         private fun dir(c: Context) = File(c.noBackupFilesDir, "multi8-pl-v1")
         fun installed(c: Context) = File(dir(c), "voice.onnx").length() == 128276666L &&
             File(dir(c), "voice.onnx.json").length() == 6988L
@@ -335,6 +339,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
 
         private val tuning = Mutex()
         private fun stockKey() = "piperStock-v2-${BuildConfig.VERSION_CODE}-${android.os.Build.VERSION.SDK_INT}"
+        fun selectStockCpu(c: Context) { pref(c).edit().putString(stockKey(),"CPU").apply() }
         fun stockReport(c: Context) = pref(c).getString(stockKey()+"-report",null)
         fun stockEngine(c: Context) = pref(c).getString(stockKey(),null)
         suspend fun stockBenchmark(c: Context, style: ReaderStyle, extended: Boolean = false, progress: (String)->Unit) =
