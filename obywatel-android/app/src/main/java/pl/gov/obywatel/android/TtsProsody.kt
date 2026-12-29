@@ -53,24 +53,30 @@ internal object TtsProsody {
             *bands.map { 10*log10(it/energy+1e-9) }.toDoubleArray(),20*log10(peak/sqrt(energy/x.size)))
     }
 
-    suspend fun fit(c: Context, slot: Int, sid: Int) = withContext(Dispatchers.Default) {
+    suspend fun fit(c: Context, slot: Int, sid: Int, progress: (String) -> Unit = {}): Int = withContext(Dispatchers.Default) {
+        require(sid in -1..7)
         val bytes = LocalPolishVoice.withSource(c,slot) { it }
-        val real = VoiceTakes.unpack(bytes).map { ensureActive(); measure(it) }
-        val base = measure(Multi8.audio(c,Multi8.PHRASE,sid))
-        val json = JSONObject().put("sid",sid)
-        for (k in base.indices) {
-            val values = real.map { it[k] }.filter { k!=0 || it>0 }.sorted()
-            val v = values.getOrNull(values.size/2) ?: base[k]
-            val delta = if (k!=0) (v-base[k]).coerceIn(-5.0,5.0)
-                else if (base[k]>0) (12*log2(v/base[k])).coerceIn(-3.0,3.0) else 0.0
-            json.put("d$k",delta)
+        val real = VoiceTakes.unpack(bytes).mapIndexed { i, wave ->
+            ensureActive()
+            withContext(Dispatchers.Main) { progress("Analiza nagrania ${i+1}") }
+            Multi8Tone.profile(wave)
         }
+        val target = Multi8Tone.median(real)
+        val bases = if (sid >= 0) mapOf(sid to Multi8Tone.profile(Multi8.audio(c,Multi8.PHRASE,sid)))
+            else Multi8.candidates(c) { message -> progress(message) }.mapIndexed { index, wave ->
+                ensureActive()
+                index to Multi8Tone.profile(wave)
+            }.toMap()
+        val chosen = bases.minByOrNull { Multi8Tone.distance(target,it.value) }!!.key
+        val json = JSONObject().put("sid",chosen).put("version",2).put("takes",real.size)
+        Multi8Tone.delta(target,bases.getValue(chosen)).forEachIndexed { k,v -> json.put("d$k",v) }
         ensureActive()
         LocalPolishVoice.withSource(c,slot) {
             check(it.contentEquals(bytes) && !SystemReader.enabled(c) && c.readerStyle().slot==slot)
-            Multi8.activate(c,slot,sid)
+            Multi8.activate(c,slot,chosen)
             c.getSharedPreferences("reader_voice",0).edit().putString("dsp-$slot",json.toString()).apply()
         }
+        chosen
     }
 
     fun apply(c: Context, s: ReaderStyle): ReaderStyle {
@@ -78,9 +84,10 @@ internal object TtsProsody {
         return runCatching {
             val j = JSONObject(raw)
             if (Multi8.selected(c,s.slot).voice != j.getInt("sid").toString()) return s
+            if (j.optInt("version") == 2) return Multi8Tone.adjust(s, DoubleArray(8) { j.getDouble("d$it") })
             fun d(i: Int) = j.getDouble("d$i").toFloat()*s.dspStrength.coerceIn(0f,1f)
             val m = s.mastering
-            s.copy(pitch=(s.pitch+d(0)).coerceIn(-8f,8f),mastering=m.copy(
+            s.copy(pitch=(s.pitch+d(0)*s.pitchMatch).coerceIn(-8f,8f),mastering=m.copy(
                 bass=m.bass+d(1),body=m.body+d(2),presence=m.presence+d(3),air=m.air+d(4),
                 compression=(m.compression-d(5)*.035f).coerceIn(0f,1f)))
         }.getOrDefault(s)

@@ -271,6 +271,8 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                         .onFailure { status = "Brak rozpoznawania mowy" }
                 }) { Text("Polecenie głosowe") }
             }
+            if (cloneMode) Multi8Live(style, studio,
+                !busy && !saving && (consent || !usesPersonalSamples()), refresh)
             ReaderTools(style, cloneMode, busy, imported, text, { style = it; context.saveStyle(it) },
                 { doc.launch(arrayOf("application/pdf", "application/epub+zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/*")) },
                 { change(null) }, { address -> task("Strona gotowa") { change(ReaderBooks.web(address)) } })

@@ -270,10 +270,15 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
                 "Odtworzono Multi8 #$sid bez zmiany barwy • $report"
             } finally { file.delete() }
         } }) { Text("Odsłuchaj głos bazowy") }
-        Text("Jednorazowa analiza DSP bez enkodera. Wybierz bazę i potwierdź zgodę na użycie próbek.")
+        Text("Po potwierdzeniu zgody możesz porównać 8 głosów lub dopasować wybrany. Analiza uwzględnia nagrania z zapisanego profilu.")
+        OutlinedButton(enabled = canFit, onClick = { launchTask {
+            val chosen = TtsProsody.fit(c,slot,-1) { status = it }
+            sid = chosen.toString()
+            "Zapisano najbliższy głos #$chosen i korekcję barwy."
+        } }) { Text("Dobierz głos z 8 i dopasuj barwę") }
         OutlinedButton(enabled = canFit, onClick = { launchTask {
             val base = sid.toInt()
-            TtsProsody.fit(c,slot,base)
+            TtsProsody.fit(c,slot,base) { status = it }
             "Zapisano profil akustyczny dla Multi8 #$base"
         } }) { Text("Dopasuj barwę do moich nagrań") }
         OutlinedButton(enabled = usable, onClick = {
@@ -315,6 +320,8 @@ internal fun ReadingPlanPanel(style: ReaderStyle, enabled: Boolean, change: (Rea
     Text("Bufor PCM • ${style.bufferSec} s. Długie akapity są dzielone dla ochrony pamięci.")
     Slider(value=style.bufferSec.toFloat(), onValueChange={ change(style.copy(bufferSec=it.toInt())) },
         enabled=enabled, valueRange=2f..10f, steps=7)
+    Text("Dopasowanie wysokości w profilu • ${(style.pitchMatch*100).toInt()}%")
+    Slider(value=style.pitchMatch,onValueChange={ change(style.copy(pitchMatch=it)) },enabled=enabled)
     Text("Siła dopasowania DSP • ${(style.dspStrength*100).toInt()}%")
     Slider(value=style.dspStrength,onValueChange={ change(style.copy(dspStrength=it)) },enabled=enabled)
 }

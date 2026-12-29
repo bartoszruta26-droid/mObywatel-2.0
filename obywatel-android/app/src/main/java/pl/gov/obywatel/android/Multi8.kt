@@ -404,8 +404,8 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 Multi8(dir(c)).use { model ->
                     List(8) { sid ->
                         ensureActive()
-                        progress("Przygotowanie głosu ${sid+1}/8")
-                        model.speak(PHRASE, sid)
+                        withContext(Dispatchers.Main) { progress("Przygotowanie głosu ${sid+1}/8") }
+                        piperResample(model.cancellableSpeech(PHRASE, sid, ReaderStyle()), RATE)
                     }
                 }
             }
