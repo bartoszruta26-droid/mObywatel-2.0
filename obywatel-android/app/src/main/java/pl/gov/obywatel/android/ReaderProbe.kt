@@ -44,7 +44,7 @@ internal data class ReaderWave(val rate: Int, val bits: Int, val channels: Int, 
     companion object {
         fun read(file: File): ReaderWave = header(file).first
 
-        private fun header(file: File): Pair<ReaderWave, Long> = RandomAccessFile(file, "r").use { input ->
+        internal fun header(file: File): Pair<ReaderWave, Long> = RandomAccessFile(file, "r").use { input ->
             fun shortLE() = java.lang.Short.reverseBytes(input.readShort()).toInt() and 65535
             fun intLE() = Integer.reverseBytes(input.readInt())
             require(input.readInt() == 0x52494646)

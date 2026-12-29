@@ -35,7 +35,7 @@ internal object LocalPolishVoice {
     internal var probeSettings: android.os.Bundle? = null
     suspend fun exclusiveProbe(work: suspend () -> Unit) = lock.withLock { work() }
     private val revisions = LongArray(8)
-    class Session : AutoCloseable {
+    class Session(val allowBenchmark: Boolean = true) : AutoCloseable {
         val speakers = SpeakerCache<EncodedVoice>()
         var tokenizer: JSONObject? = null
         override fun close() {
@@ -449,7 +449,7 @@ internal object LocalPolishVoice {
     // Access only under lock. A failing graph does not disable the other one.
     private val retryAt = mutableMapOf<String, Long>()
     private suspend fun <T> voiceStage(c: Context, graph: String, style: ReaderStyle,
-        trace: MutableList<String>, diagnosticRun: Boolean, run: (OrtSession) -> T): T {
+        trace: MutableList<String>, diagnosticRun: Boolean, allowBenchmark: Boolean, run: (OrtSession) -> T): T {
         val label = if (graph == "speech_encoder") "wejście" else "wyjście"
         val prefs = c.getSharedPreferences("reader_voice", 0)
         val cacheKey = "race-v4-${BuildConfig.VERSION_CODE}-$graph-${style.slot}-${style.threads}"
@@ -478,6 +478,7 @@ internal object LocalPolishVoice {
         if (mode == "AUTO") {
             val cached = if (probeSettings != null) probeSettings?.getString(cacheKey) else prefs.getString(cacheKey, null)
             if (cached != null) mode = cached
+            else if (!allowBenchmark) mode = "CPU" // Android TTS must not wait for calibration.
             else {
                 val race = BackendRace()
                 val variants = listOf("CPU", "PAD", "NNAPI") +
@@ -813,7 +814,7 @@ internal object LocalPolishVoice {
                         val measured = probeSettings?.getString(key) ?: c.getSharedPreferences("reader_voice", 0).getString(key, null)
                         selected.copy(backend = measured ?: "CPU")
                     } else selected
-                    val voice = voiceStage(c, "speech_encoder", encoderStyle, trace, progress != null) { encoder ->
+                    val voice = voiceStage(c, "speech_encoder", encoderStyle, trace, progress != null, session.allowBenchmark) { encoder ->
                         fun encode(clip: FloatArray): EncodedVoice {
                             worker.ensureActive()
                             val result = floats(clip, 1L, clip.size.toLong()).use {
@@ -895,7 +896,7 @@ internal object LocalPolishVoice {
                     String.format(java.util.Locale.ROOT, "%.2f tokenów/s", generated.size * 1000.0 / (decoderStart - generationStart).coerceAtLeast(1L)))
                 memoryCheckpoint("przed dekoderem")
                 progress?.invoke("Dekodowanie dźwięku • ${generated.size} tokenów")
-                val wave = voiceStage(c, "conditional_decoder", selected, trace, progress != null) { decoder ->
+                val wave = voiceStage(c, "conditional_decoder", selected, trace, progress != null, session.allowBenchmark) { decoder ->
                     longs(prefix + generated).use { speech ->
                         decoder.run(mapOf("speech_tokens" to speech, "speaker_embeddings" to ref.tensor(2),
                             "speaker_features" to ref.tensor(3)), options).use { it.tensor(0).samples() }
