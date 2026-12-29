@@ -421,7 +421,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 else backends().filterNot { quick && it.endsWith("_FIXED") }
             if (!quick && style.stockSid != null)
                 notes.add("DEC = stały dekoder i dynamiczna część na CPU. HTP wymaga osobnego modelu kwantowanego.")
-            for (backend in engines) for (workers in (if (style.stockSid == null && !quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
+            for (backend in engines) for (workers in (if (style.stockSid == null && !quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4,5,6,7) else listOf(style.threads))) {
                 currentCoroutineContext().ensureActive()
                 val skipKey = stockKey()+"-skip-"+backend
                 val skip = pref(c).getString(skipKey,null)
