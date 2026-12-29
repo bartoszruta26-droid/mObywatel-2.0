@@ -386,6 +386,10 @@ internal object LocalPolishVoice {
         val tokens = mutableListOf(6561L)
         val seen = hashSetOf(6561L)
         val width = encoded.tensor(0).info.shape.last()
+        val cacheNames = Array(60) { i ->
+            val kind = if (i % 2 == 0) "key" else "value"
+            "past_key_values.${i/2}.$kind"
+        }
         var previous: OrtSession.Result? = null
         var length = 0
         try {
@@ -413,9 +417,8 @@ internal object LocalPolishVoice {
                                 val next = floats(values, 1, count.toLong(), width).use { embeddings ->
                                     longs(LongArray(length) { 1L }).use { mask ->
                                         val inputs = mutableMapOf("inputs_embeds" to embeddings, "attention_mask" to mask)
-                                        for (i in 0 until 60) {
-                                            val kind = if (i % 2 == 0) "key" else "value"
-                                            inputs["past_key_values.${i/2}.$kind"] = previous?.tensor(i+1) ?: empty
+                                        for (i in cacheNames.indices) {
+                                            inputs[cacheNames[i]] = previous?.tensor(i+1) ?: empty
                                         }
                                         model.run(inputs, options)
                                     }
