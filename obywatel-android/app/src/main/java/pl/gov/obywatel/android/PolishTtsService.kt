@@ -104,8 +104,9 @@ class PolishTtsService : TextToSpeechService() {
                             files.add(wav)
                             val speed = (request.speechRate / 100f).coerceIn(.5f, 2f)
                             val requestPitch = (12.0 * kotlin.math.log2((request.pitch / 100.0).coerceIn(.5, 2.0))).toFloat()
-                            val phrasing = style.copy(rate = (style.rate * speed).coerceIn(.5f, 2f),
-                                pitch = (style.pitch + requestPitch).coerceIn(-8f, 8f))
+                            val cue = style.forPhrase(part)
+                            val phrasing = cue.copy(slot = style.slot, rate = (cue.rate * speed).coerceIn(.5f, 2f),
+                                pitch = (cue.pitch + requestPitch).coerceIn(-8f, 8f))
                             LocalPolishVoice.readSelected(this@PolishTtsService, ReaderScript.plain(part), wav, voices, "pl", graph, phrasing)
                             ensureActive()
                             try {

@@ -64,7 +64,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     var format by remember { mutableStateOf(AudioExport.WAV) }
     var status by rememberSaveable { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<Pair<ReadingJob, AudioExport>?>(null) }
+    var pending by remember { mutableStateOf<Pair<java.io.File, AudioExport>?>(null) }
     val languages = remember { mapOf("pl" to "Polski", "en" to "Angielski", "de" to "Niemiecki",
         "fr" to "Francuski", "es" to "Hiszpański", "uk" to "Ukraiński", "it" to "Włoski",
         "cs" to "Czeski", "sk" to "Słowacki", "bg" to "Bułgarski", "hr" to "Chorwacki", "sl" to "Słoweński", "pt" to "Portugalski", "ru" to "Rosyjski") }
@@ -221,19 +221,26 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
         val action = readerCommand(it.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull())
         if (action == null) status = "Nie rozpoznano polecenia" else command(action)
     }
+    DisposableEffect(Unit) { onDispose { pending?.first?.delete() } }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) { uri ->
         val snapshot = pending
         pending = null
-        if (uri != null && snapshot != null) scope.launch {
-            saving = true
+        if (snapshot == null || uri == null) {
+            snapshot?.first?.delete()
+            status = "Anulowano zapis"
+            saving = false
+        } else scope.launch {
             try {
-                context.exportSpeech(snapshot.first, snapshot.second, uri) { status = it }
+                withContext(Dispatchers.IO) {
+                    checkNotNull(context.contentResolver.openOutputStream(uri,"wt")).use { out ->
+                        snapshot.first.inputStream().use { check(it.copyTo(out)==snapshot.first.length()) }
+                    }
+                }
                 status = "Zapisano ${snapshot.second}"
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { status = e.message ?: "Błąd eksportu" }
-            catch (e: LinkageError) { status = "Brak kodera audio" }
-            finally { saving = false }
-        } else if (uri != null) status = "Ponów eksport po zmianie ekranu"
+            catch (e: Exception) { status = e.message ?: "Błąd zapisu" }
+            finally { snapshot.first.delete(); saving = false }
+        }
     }
     Column {
         OutlinedButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Lektor AI ▴" else "Lektor AI ▾") }
@@ -629,19 +636,37 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)) }
                     .onFailure { status = "Brak rozpoznawania mowy" }
             }) { Text("Polecenie głosowe") }
-            Text("WAV i FLAC • 92 kHz / 24 bity. MP3 • 48 kHz / 320 kb/s. AAC i OGG • 48 kHz. Eksport zawsze z SoXR HQ.")
-            ReaderChoice("Format", format.name, AudioExport.entries.associate { it.name to it.name }) {
-                format = AudioExport.valueOf(it)
-            }
-            OutlinedButton(enabled = !saving && text.isNotBlank() && (!cloneMode || (consent && !busy)), onClick = {
-                pending = request() to format
-                runCatching { save.launch("Lektor.${format.name.lowercase()}") }
-                    .onFailure { pending = null; status = "Brak aplikacji zapisu" }
-            }) { Text("Zapisz nagranie") }
             OutlinedButton(enabled = !busy && !saving && text.isNotBlank() && (!cloneMode || consent || !usesPersonalSamples()), onClick = {
                 bookJob = request()
                 runCatching { book.launch("Audiobook.zip") }.onFailure { bookJob = null; status = "Brak aplikacji zapisu" }
             }) { Text("Audiobook • rozdziały MP3 w ZIP") }
+            Text("Eksport z bieżącym ustawieniem głosu, SSML i korektorem. WAV i FLAC • 92 kHz / 24 bity. MP3, AAC i OGG • 48 kHz.")
+            if (!saving) ReaderChoice("Format", format.name, AudioExport.entries.associate { it.name to it.name }) {
+                format = AudioExport.valueOf(it)
+            }
+            OutlinedButton(enabled = !busy && !saving && text.isNotBlank() && (!cloneMode || consent || !usesPersonalSamples()), onClick = {
+                val job = request()
+                val chosen = format
+                saving = true
+                scope.launch {
+                    var tmp: java.io.File? = null
+                    var launched = false
+                    try {
+                        val file = java.io.File.createTempFile("reader-final-", "."+chosen.name.lowercase(), context.cacheDir)
+                        tmp = file
+                        context.exportSpeech(job,chosen,android.net.Uri.fromFile(file)) { status = it }
+                        ensureActive()
+                        check(file.length()>0)
+                        pending = file to chosen
+                        status = "Gotowe • wybierz miejsce zapisu"
+                        save.launch("Lektor.${chosen.name.lowercase()}")
+                        launched = true
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { status = e.message ?: "Błąd eksportu" }
+                    catch (_: LinkageError) { status = "Brak kodera audio" }
+                    finally { if (!launched) { pending = null; tmp?.delete(); saving = false } }
+                }
+            }) { Text("Przygotuj i zapisz $format") }
             if (saving) Text("Pozostań na tym ekranie do końca eksportu.")
             if (status.isNotBlank()) Text(status)
         }

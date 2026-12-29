@@ -23,20 +23,50 @@ internal object ReaderSsml {
                 val heading = line.startsWith("#") || line.startsWith("Rozdział ",true) ||
                     line.startsWith("Część ",true) || (line.length < 90 && line.endsWith(':'))
                 val dialog = line.startsWith("—") || line.startsWith("– ")
-                val rate = when {
-                    heading -> 94
-                    style=="SLOW" || (style==null && line.count { it.isDigit() } > line.length/6) -> 96
-                    dialog && style=="DIALOG" -> 102
-                    else -> 100
+                val sentences = java.text.BreakIterator.getSentenceInstance(java.util.Locale.forLanguageTag("pl-PL"))
+                sentences.setText(line)
+                var start = sentences.first()
+                var end = sentences.next()
+                while (end != java.text.BreakIterator.DONE) {
+                    val phrase = line.substring(start,end).trim()
+                    val nextStart = end
+                    val following = sentences.next()
+                    val last = following == java.text.BreakIterator.DONE
+                    end = following
+                    if (!last && phrase.substringAfterLast(' ').lowercase() in
+                        setOf("dr.","prof.","mgr.","np.","ul.","św.","inż.","im.","godz.")) continue
+                    val punctuation = phrase.trimEnd('”','»','"').lastOrNull()
+                    val numbers = phrase.count { it.isDigit() } > phrase.length/6
+                    val rate = when {
+                        heading -> 90
+                        numbers -> 91
+                        style=="SLOW" -> 96
+                        punctuation=='…' -> 92
+                        dialog && style=="DIALOG" -> 103
+                        else -> 100
+                    }
+                    val pitch = when (punctuation) {
+                        '?' -> "1.2"
+                        '!' -> "0.7"
+                        '…' -> "-0.8"
+                        else -> if (heading) "0.5" else "0"
+                    }
+                    val db = if (heading || punctuation=='!') 2 else 0
+                    if (!first && start==0) {
+                        val ms = if (heading) 400 else if (dialog || style=="DIALOG") 120 else if (style=="SLOW") 330 else 200
+                        append("<break time=\"").append(ms).append("ms\"/>")
+                    }
+                    first=false
+                    append("<prosody rate=\"").append(rate).append("%\" pitch=\"").append(pitch)
+                        .append("st\" volume=\"").append(db).append("dB\">")
+                    append(escape(phrase))
+                    append("</prosody>")
+                    if (!last) {
+                        val ms = when (punctuation) { '…' -> 400; '?','!' -> 210; else -> 130 }
+                        append("<break time=\"").append(ms).append("ms\"/>")
+                    }
+                    start = nextStart
                 }
-                if (!first) {
-                    val ms = if (heading) 400 else if (dialog || style=="DIALOG") 120 else if (style=="SLOW") 330 else 200
-                    append("<break time=\"").append(ms).append("ms\"/>")
-                }
-                first=false
-                append("<prosody rate=\"").append(rate).append("%\">")
-                append(escape(line))
-                append("</prosody>")
             }
             append("</speak>")
         }

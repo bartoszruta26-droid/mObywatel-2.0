@@ -24,4 +24,22 @@ class ReaderSsmlTest {
         assertEquals(.96f,ReaderStyle().forPhrase(part).rate,.001f)
         assertEquals("Próba głosu.",ReaderScript.plain(part))
     }
+
+    @Test fun sentenceProsodyAddsToUserControls() {
+        val style = ReaderStyle(pitch=1f,gain=-4,rate=.9f)
+        val xml = ReaderSsml.markup("Czy to działa? Tak! Cena wynosi 12345 zł.")
+        val parts = ReaderScene.plan(xml,"pl",160,style,false,"")
+        assertEquals(3,parts.size)
+        assertEquals(2.2f,style.forPhrase(parts[0]).pitch,.01f)
+        assertEquals(210,ReaderScript.pauseMs(parts[0]))
+        assertEquals(-2,style.forPhrase(parts[1]).gain)
+        assertTrue(style.forPhrase(parts[2]).rate < .9f)
+    }
+
+    @Test fun manualParagraphAndPercentPitch() {
+        val style = ReaderStyle()
+        val part = ReaderScene.plan("""<speak><p><prosody pitch="+10%">Pytanie?</prosody></p></speak>""","pl",160,style,false,"").single()
+        assertTrue(style.forPhrase(part).pitch>1f)
+        assertEquals(350,ReaderScript.pauseMs(part))
+    }
 }

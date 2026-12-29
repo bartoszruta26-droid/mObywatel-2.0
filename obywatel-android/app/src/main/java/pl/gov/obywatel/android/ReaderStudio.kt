@@ -369,7 +369,7 @@ internal object ReaderScript {
 
 internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: String, outputRate: Int = 24000, forceRate: Boolean = false, outputBits: Int = 16) = withContext(Dispatchers.IO) {
     val filters = mutableListOf<String>()
-    if (part.contains('\uE002')) filters.add("volume=1.15")
+    if (part.contains('\uE002')) filters.add("volume=1.25")
     if (style.rate != 1f) filters.add("atempo=${style.rate}")
 
     if (style.neural) {
