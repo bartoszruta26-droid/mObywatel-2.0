@@ -157,6 +157,7 @@ if (enableVulkan) {
 
 dependencies {
     // Prefer the newer C++ runtime over the one bundled with OpenCV 4.5.3.
+    implementation("com.arthenica:smart-exception-java:0.2.1")
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.7")
     implementation("org.jsoup:jsoup:1.18.3")
     implementation("org.commonmark:commonmark:0.24.0")

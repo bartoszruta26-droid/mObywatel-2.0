@@ -7,7 +7,6 @@ import android.os.SystemClock
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import ai.onnxruntime.OrtSession
 import java.io.RandomAccessFile
 import java.util.UUID
 import java.util.Locale
@@ -125,7 +124,11 @@ internal data class ReaderWave(val rate: Int, val bits: Int, val channels: Int, 
     }
 }
 
-internal fun readerRamMinimum(graph: String) = if (graph == "language_model") 3500000000L else 1100000000L
+internal fun readerRamMinimum(graph: String) = when (graph) {
+    "language_model" -> 3500000000L
+    "language_model_fp16" -> 2200000000L
+    else -> 1100000000L
+}
 
 internal const val PROBE_STEPS = 48
 
@@ -174,17 +177,15 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, p
             val delivery = style.forPhrase(sentence)
             val app = this
             var stage = "Start"
-            val completed = LocalPolishVoice.Session().use { session ->
-                OrtSession.RunOptions().use { options ->
-                    runReaderProbe(360000L, { options.setTerminate(true) }) {
-                        LocalPolishVoice.render(app, sentence, raw, session, language, graph,
-                            delivery.copy(backend = style.backend), options) {
-                            stage = it
-                            progress(it)
-                        }
+            val completed = withTimeoutOrNull(360000L) {
+                LocalPolishVoice.exclusiveProbe {
+                    app.externalVoiceProbe(raw, sentence, language, graph, delivery.copy(backend = style.backend)) {
+                        stage = it
+                        progress(it)
                     }
                 }
-            }
+                true
+            } ?: false
             check(completed) { "Przekroczono 6 min • $stage • sprawdź wariant Q4 i wolną pamięć" }
             val elapsed = SystemClock.elapsedRealtime() - start
             val original = ReaderWave.read(raw)

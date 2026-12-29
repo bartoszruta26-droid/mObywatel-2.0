@@ -21,14 +21,19 @@ import java.nio.*
 internal fun readerGenerationBackend(requested: String, coolingDown: Boolean, hasXnnpack: Boolean): String =
     if (!coolingDown && hasXnnpack && requested in listOf("AUTO", "XNNPACK")) "XNNPACK" else "CPU"
 
-internal fun readerPrecision(manual: String?, q4: Boolean, fp32: Boolean): String = when {
-    manual == "language_model" || manual == "language_model_q4" -> manual
-    q4 || !fp32 -> "language_model_q4"
-    else -> "language_model"
+internal fun readerPrecision(manual: String?, q4: Boolean, fp32: Boolean, fp16: Boolean = false, q4f16: Boolean = false): String = when {
+    manual != null && manual in setOf("language_model", "language_model_q4", "language_model_fp16", "language_model_q4f16") -> manual
+    q4 -> "language_model_q4"
+    q4f16 -> "language_model_q4f16"
+    fp16 -> "language_model_fp16"
+    fp32 -> "language_model"
+    else -> "language_model_q4"
 }
 
 internal object LocalPolishVoice {
     private val lock = Mutex()
+    internal var probeSettings: android.os.Bundle? = null
+    suspend fun exclusiveProbe(work: suspend () -> Unit) = lock.withLock { work() }
     private val revisions = LongArray(8)
     class Session : AutoCloseable {
         val speakers = SpeakerCache<EncodedVoice>()
@@ -39,8 +44,14 @@ internal object LocalPolishVoice {
         }
     }
     val diagnostic = kotlinx.coroutines.flow.MutableStateFlow("")
-    val models = mapOf("language_model_q4" to "Q4 • 1,55 GB", "language_model" to "FP32 • 3,28 GB")
+    val models = mapOf("language_model_q4" to "Q4 • 1,55 GB",
+        "language_model_q4f16" to "Q4F16 • 1,50 GB", "language_model_fp16" to "FP16 • 2,24 GB",
+        "language_model" to "FP32 • 3,28 GB")
     private val sizes = mapOf("tokenizer.json" to 71798L,
+        "language_model_fp16.onnx" to 172657L,
+        "language_model_fp16.onnx_data" to 1040316416L,
+        "language_model_q4f16.onnx" to 229388L,
+        "language_model_q4f16.onnx_data" to 304737408L,
         "language_model.onnx" to 171387L, "language_model.onnx_data" to 2080632832L,
         "language_model_q4.onnx" to 227911L, "language_model_q4.onnx_data" to 353621248L,
         "embed_tokens.onnx" to 13286L, "embed_tokens.onnx_data" to 68390912L,
@@ -50,7 +61,8 @@ internal object LocalPolishVoice {
     fun active(c: Context): String {
         val manual = c.getSharedPreferences("reader_voice", 0).getString("graph", null)
         if (manual != null && manual in models) return manual
-        return readerPrecision(null, installed(c, "language_model_q4"), installed(c, "language_model"))
+        return readerPrecision(null, installed(c, "language_model_q4"), installed(c, "language_model"),
+            installed(c, "language_model_fp16"), installed(c, "language_model_q4f16"))
     }
     fun useAutomatic(c: Context) {
         c.getSharedPreferences("reader_voice", 0).edit().remove("graph").apply()
@@ -197,7 +209,7 @@ internal object LocalPolishVoice {
                                 for (i in 0..4) {
                                     var left = input.readInt()
                                     when (i) {
-                                        0 -> require(left in 288000..960000 && left % 4 == 0)
+                                        0 -> require(left in 288000..2880016 && left % 4 == 0)
                                         1 -> require(left in 0..8400000)
                                         else -> require(left in 0..32000000)
                                     }
@@ -223,9 +235,7 @@ internal object LocalPolishVoice {
                             val pcm = File(dir, "recording--2")
                             val encoded = File(dir, "recording--1")
                             val bytes = pcm.readBytes()
-                            val samples = FloatArray(bytes.size / 4)
-                            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(samples)
-                            require(samples.hasReaderSignal())
+                            VoiceTakes.unpack(bytes)
                             VoiceProfileStore.erase(profile(c, slot))
                             if (encoded.exists()) {
                                 if (VoiceProfileStore.load(encoded, bytes) != null) check(encoded.renameTo(profile(c, slot)))
@@ -315,10 +325,7 @@ internal object LocalPolishVoice {
                 check(!SystemReader.enabled(c) && c.readerStyle().slot == slot)
                 val stage = File(root(c), "joined.f32")
                 try {
-                    val joined = joinReferences(clips)
-                    val bytes = ByteBuffer.allocate(joined.size * 4).order(ByteOrder.LITTLE_ENDIAN)
-                    bytes.asFloatBuffer().put(joined)
-                    stage.writeBytes(bytes.array())
+                    stage.writeBytes(VoiceTakes.pack(clips))
                     VoiceProfileStore.erase(profile(c, slot))
                     check(stage.renameTo(sample(c, slot))) { "Nie udało się zapisać profilu głosu" }
                     revisions[slot]++
@@ -448,7 +455,7 @@ internal object LocalPolishVoice {
             val probe = if (id in QnnHtp.backends) QnnProbe(c.cacheDir) else null
             try {
                 // QNN's verifier already owns the session profiler.
-                val prefix = if (diagnosticRun && probe == null && prefs.getBoolean("operator_profiling", true))
+                val prefix = if (diagnosticRun && probe == null && (probeSettings?.getBoolean("operator_profiling") ?: prefs.getBoolean("operator_profiling", true)))
                     File(c.cacheDir, "ort-$graph-" + java.util.UUID.randomUUID()).path else null
                 return open(c, graph, style.copy(backend = id), probe, prefix).use { session ->
                     val result = try { run(session) } finally {
@@ -467,7 +474,7 @@ internal object LocalPolishVoice {
         }
         var mode = style.backend
         if (mode == "AUTO") {
-            val cached = prefs.getString(cacheKey, null)
+            val cached = if (probeSettings != null) probeSettings?.getString(cacheKey) else prefs.getString(cacheKey, null)
             if (cached != null) mode = cached
             else {
                 val race = BackendRace()
@@ -506,7 +513,8 @@ internal object LocalPolishVoice {
                     val winner = best
                     val winnerId = bestId
                     if (winner != null && winnerId != null) {
-                        prefs.edit().putString(cacheKey, winnerId).apply()
+                        if (probeSettings != null) probeSettings?.putString(cacheKey, winnerId)
+                        else prefs.edit().putString(cacheKey, winnerId).apply()
                         trace.add("$label: " + (QnnHtp.labels[winnerId] ?: if (winnerId == "CPU") "CPU" else if (winnerId == "XNNPACK") "żądanie XNNPACK" else "żądanie NNAPI"))
                         best = null
                         return winner
@@ -533,7 +541,10 @@ internal object LocalPolishVoice {
                 return result
             } catch (e: Exception) {
                 if (!QnnHtp.retryable(e)) throw e
-                if (style.backend == "AUTO") prefs.edit().putString(cacheKey, "CPU").apply()
+                if (style.backend == "AUTO") {
+                    if (probeSettings != null) probeSettings?.putString(cacheKey, "CPU")
+                    else prefs.edit().putString(cacheKey, "CPU").apply()
+                }
                 retryAt[key] = android.os.SystemClock.elapsedRealtime() + 120000L
             }
         }
@@ -546,9 +557,13 @@ internal object LocalPolishVoice {
         val file = File.createTempFile("voice-preview-", ".wav", c.cacheDir)
         try {
             withContext(Dispatchers.IO) {
-                val pcm = ByteBuffer.wrap(sample(c, slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-                val wave = FloatArray(pcm.remaining())
-                pcm.get(wave)
+                val clips = VoiceTakes.unpack(sample(c, slot).readBytes())
+                val wave = FloatArray(clips.sumOf { it.size })
+                var offset = 0
+                for (clip in clips) {
+                    clip.copyInto(wave, offset)
+                    offset += clip.size
+                }
                 check(wave.hasReaderSignal()) { "Zapisana próbka zawiera ciszę" }
                 writeVoiceWave(wave, file)
             }
@@ -617,7 +632,7 @@ internal object LocalPolishVoice {
         var length = 0
         var maskValues = LongArray(0)
         fun profilePrefix(name: String): String? = if (progress != null &&
-            c.getSharedPreferences("reader_voice", 0).getBoolean("operator_profiling", true))
+            (probeSettings?.getBoolean("operator_profiling") ?: c.getSharedPreferences("reader_voice", 0).getBoolean("operator_profiling", true)))
             File(c.cacheDir, "ort-$name-" + java.util.UUID.randomUUID()).path else null
         val embedProfile = profilePrefix("embed")
         val modelProfile = profilePrefix(graph)
@@ -628,8 +643,18 @@ internal object LocalPolishVoice {
                 progress?.invoke("Wczytywanie modelu językowego")
                 open(c, graph, style, profilePrefix = modelProfile).use { model ->
                     try {
+                    val inputInfo = model.inputInfo
+                    fun inputType(name: String) = (inputInfo.getValue(name).info as TensorInfo).type
+                    val embeddingType = inputType("inputs_embeds")
+                    val cacheType = inputType(cacheNames.first())
+                    fun typed(values: FloatArray, type: OnnxJavaType, vararg dims: Long): OnnxTensor {
+                        if (type == OnnxJavaType.FLOAT) return floats(values, *dims)
+                        require(type == OnnxJavaType.FLOAT16) { "Nieobsługiwany typ modelu: $type" }
+                        val half = ShortArray(values.size) { android.util.Half.toHalf(values[it]) }
+                        return OnnxTensor.createTensor(env, ShortBuffer.wrap(half), dims, type)
+                    }
                     floats(floatArrayOf(style.emotion), 1).use { strength ->
-                        floats(FloatArray(0), 1, 16, 0, 64).use { empty ->
+                        typed(FloatArray(0), cacheType, 1, 16, 0, 64).use { empty ->
                             val limit = if (progress == null) 500 else PROBE_STEPS
                             val inputs = HashMap<String, OnnxTensor>(64)
                             val embedInputs = HashMap<String, OnnxTensor>(4)
@@ -673,7 +698,7 @@ internal object LocalPolishVoice {
                                         val shape = vector.info.shape
                                         if (step > 0 && shape.size == 3 && shape[0] == 1L &&
                                             shape[1] == 1L && shape[2] == width &&
-                                            vector.info.type == ai.onnxruntime.OnnxJavaType.FLOAT) {
+                                            vector.info.type == embeddingType) {
                                             // Keep the embedding result alive through synchronous inference.
                                             infer(vector, 1)
                                         } else {
@@ -682,7 +707,7 @@ internal object LocalPolishVoice {
                                             require(width > 0 && width <= Int.MAX_VALUE && values.isNotEmpty() &&
                                                 values.size % width.toInt() == 0) { "Nieprawidłowy wymiar osadzeń Chatterbox" }
                                             val count = values.size / width.toInt()
-                                            floats(values, 1, count.toLong(), width).use { infer(it, count) }
+                                            typed(values, embeddingType, 1, count.toLong(), width).use { infer(it, count) }
                                         }
                                     }
                                 } }
@@ -785,14 +810,33 @@ internal object LocalPolishVoice {
                     cached
                 } else {
                     progress?.invoke("Analiza próbki głosu")
-                    val pcm = ByteBuffer.wrap(source).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-                    val result = voiceStage(c, "speech_encoder", selected, trace, progress != null) { encoder ->
-                        OnnxTensor.createTensor(env, pcm.duplicate(), longArrayOf(1, pcm.remaining().toLong())).use {
-                            encoder.run(mapOf("audio_values" to it), options)
+                    val takes = VoiceTakes.unpack(source)
+                    val worker = currentCoroutineContext()
+                    val voice = voiceStage(c, "speech_encoder", selected, trace, progress != null) { encoder ->
+                        fun encode(clip: FloatArray): EncodedVoice {
+                            worker.ensureActive()
+                            val result = floats(clip, 1L, clip.size.toLong()).use {
+                                encoder.run(mapOf("audio_values" to it), options)
+                            }
+                            return try { EncodedVoice(List(4) { result.tensor(it) }, result) }
+                                catch (e: Exception) { result.close(); throw e }
+                        }
+                        if (takes.size == 1) encode(takes.first()) else {
+                            val vectors = takes.mapIndexed { i, clip ->
+                                progress?.invoke("Analiza nagrania ${i+1}/${takes.size}")
+                                encode(clip).use { it.tensor(2).samples() }
+                            }
+                            // Preserve aligned prompt tokens and mel features as a pair.
+                            // Only the fixed-size speaker embedding is pooled across takes.
+                            progress?.invoke("Łączenie cech głosu")
+                            val blocks = encode(joinReferences(takes)).use { it.blocks() }
+                            val mean = VoiceTakes.average(vectors)
+                            require(blocks[2].data.size == mean.size * 4)
+                            ByteBuffer.wrap(blocks[2].data).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().put(mean)
+                            checkNotNull(restore(blocks)) { "Nie udało się połączyć cech głosu" }
                         }
                     }
-                    val voice = try { EncodedVoice(List(4) { result.tensor(it) }, result) }
-                        catch (e: Exception) { result.close(); throw e }
+                    trace.add("nagrania: ${takes.size}, ${takes.sumOf { it.size } / 24} ms")
                     try {
                         VoiceProfileStore.save(saved, source, voice.blocks())
                         trace.add("zapisano analizę")

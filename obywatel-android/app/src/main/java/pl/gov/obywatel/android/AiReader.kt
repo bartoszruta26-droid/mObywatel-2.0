@@ -293,9 +293,10 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                         autoPrecision = false
                     } else status = "Pobierz i aktywuj wybrany model"
                 }
-                if (autoPrecision) Text("AUTO wybiera Q4, gdy jest zainstalowany. Jeśli dostępny jest tylko FP32, używa FP32.")
+                if (autoPrecision) Text("AUTO wybiera pierwszy z zainstalowanych • Q4, Q4F16, FP16, FP32.")
                 Text("Wybrany wariant: ${LocalPolishVoice.models[activeGraph]}")
                 if (!busy) ReaderChoice("Wariant", graph, LocalPolishVoice.models) { graph = it }
+                if (graph.endsWith("f16") || graph.endsWith("fp16")) Text("Wariant eksperymentalny. Zgodność FP16 zależy od urządzenia. W razie błędu wybierz Q4.")
                 if (graph == "language_model") Text("FP32 wymaga więcej RAM. Na słabszym urządzeniu zacznij od Q4.")
                 val installed = remember(graph, busy) { LocalPolishVoice.installed(context, graph) }
                 if (!installed) OutlinedButton(enabled = !busy, onClick = {
@@ -313,7 +314,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     cloneLanguage = it
                 }
                 Text("Model nie zawiera głosów. Obsada dotyczy tylko dialogów. Do czytania wystarczy jeden zapisany profil narratora.")
-                Text("2. Użyj głosu offline Androida lub wybierz 1–3 nagrania tej samej osoby, każde co najmniej 3 sekundy mowy po odszumieniu. Profil łączy równe odcinki do 10 sekund łącznie.")
+                Text("2. Użyj głosu offline Androida lub wybierz 1–3 nagrania tej samej osoby, każde co najmniej 3 sekundy mowy po odszumieniu. Każde nagranie jest analizowane osobno do 10 sekund, łącznie do 30 sekund. Wspólny wzorzec prozodii ma do 10 sekund.")
                 if (!systemVoice && !busy) {
                     val nameKey = "voiceName-" + style.slot
                     var name by remember(nameKey) { mutableStateOf(prefs.getString(nameKey, "").orEmpty()) }
@@ -779,5 +780,5 @@ private fun VoiceProbe(style: ReaderStyle, language: String, studioEnabled: Bool
     }
     if (report.isNotBlank()) Text(report)
     if (studioReport.isNotBlank()) Text(studioReport)
-    Text("Test • jedno słowo w 24 kHz, maks. 48 kroków. Po 6 minutach aplikacja żąda przerwania syntezy. Ładowanie modelu może potrwać dłużej. NNAPI i QNN dotyczą analizy nagrania i dekodowania. Generacja tokenów używa CPU lub XNNPACK. Osobny test SoXR działa bez dźwięku.")
+    Text("Test • jedno słowo w 24 kHz, maks. 48 kroków. Po 6 minutach aplikacja żąda przerwania syntezy. Przerwanie kończy osobny proces syntezy testowej. NNAPI i QNN dotyczą analizy nagrania i dekodowania. Generacja tokenów używa CPU lub XNNPACK. Osobny test SoXR działa bez dźwięku.")
 }

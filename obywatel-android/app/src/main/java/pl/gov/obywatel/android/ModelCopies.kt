@@ -14,6 +14,10 @@ import kotlinx.coroutines.*
 internal object ModelCopies {
     // Git blob identifiers of tokenizer and Git LFS pointers, revision 452d3f43.
     private val pinned = mapOf(
+        "language_model_fp16.onnx" to "714575c514f87f4ca136e522636f8b08872db132",
+        "language_model_fp16.onnx_data" to "46bd66efeb7b23a170760f7201b0395a307b95d9",
+        "language_model_q4f16.onnx" to "c2b6d6dc9bf60745484b88e319c44de733d9fd0f",
+        "language_model_q4f16.onnx_data" to "eb50a53c638a6b04abf722ba3c4087ecdf566c9a",
         "tokenizer.json" to "218295610a7dc7e4092d7132852b1e0bf2eb9981",
         "language_model.onnx" to "d406727ec65067982b5a644f338fbc6d625b35e7",
         "language_model.onnx_data" to "60fda16520e8d19f4c8e3a2796484956522923dc",
