@@ -6,6 +6,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Multi8Test {
+    @Test fun longReadingPreservesOrderAndPauseBoundaries() {
+        val sentences = List(1800) { "Zdanie $it." }
+        for (mode in TtsReadingPlanner.modes.keys) {
+            val chunks = TtsReadingPlanner.group(sentences,ReaderStyle(readMode=mode),152)
+            assertEquals(sentences.joinToString(" "),chunks.joinToString(" "))
+            assertTrue(chunks.all { it.length <= 152 })
+        }
+    }
+
     @Test fun planningAndAcousticProfile() {
         val lines = listOf("Dr.", "Kowalski pracuje.", "Wraca.", "Śpi.")
         fun plan(mode:String) = TtsReadingPlanner.group(lines,ReaderStyle(readMode=mode),160)

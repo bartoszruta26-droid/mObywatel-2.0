@@ -7,7 +7,7 @@ internal object TtsReadingPlanner {
         "THREE" to "Trzy zdania", "PARA" to "Cały akapit")
 
     fun group(parts: List<String>, style: ReaderStyle, limit: Int): List<String> {
-        if (limit > 224 || parts.size < 2) return parts
+        if (style.cast.isNotEmpty() || style.dialogue >= 0 || limit > 224 || parts.size < 2) return parts
         val count = when (style.readMode) {
             "ONE" -> 1
             "THREE" -> 3
