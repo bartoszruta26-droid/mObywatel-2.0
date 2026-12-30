@@ -56,9 +56,11 @@ static void product(bool trans,int m,int n,int k,const float *a,const float *b,f
     if(!key) key=a;
 #ifdef MULTI8_VK
     // Avoid large N dispatches on Mesa and bound the intermediate Vulkan buffers.
-    if(n>1024){
-        for(int start=0;start<n;start+=1024){
-            int width=min(1024,n-start);
+    // Cap each mobile input/output tile at about 4 MiB per tensor.
+    const int tile = max(1,min(1024,(1024*1024)/max(1,max(k,m))));
+    if(n>tile){
+        for(int start=0;start<n;start+=tile){
+            int width=min(tile,n-start);
             vector<float> part(k*width), result(m*width);
             for(int j=0;j<k;j++)
                 copy_n(b+j*n+start,width,part.data()+j*width);
