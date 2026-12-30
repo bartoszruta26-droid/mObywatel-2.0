@@ -5,6 +5,7 @@ python multi8_calibrate.py voice.onnx voice.onnx.json 128 out
 Only stock voices and fixed Polish phrases are used. No private recordings.
 """
 import argparse
+import os
 import hashlib
 import json
 from pathlib import Path
@@ -87,6 +88,22 @@ def main():
                 capture(front, ids, sid, args.frames, path)
                 samples.append(path)
         del front
+        if os.getenv("MULTI8_NATIVE"):
+            ref = ort.InferenceSession(str(root / "decoder.onnx"), providers=["CPUExecutionProvider"])
+            from multi8_qdq import sample, Z, VOICE
+            for n in (0, 7, -1):
+                pair = sample(samples[n], args.frames)
+                expected = ref.run(None, pair)[0].ravel()
+                raw = root / "input.bin"
+                raw.write_bytes(pair[Z].tobytes() + pair[VOICE].tobytes())
+                pcm = subprocess.check_output([os.environ["MULTI8_NATIVE"],
+                    args.out / "multi8-decoder.gguf", str(args.frames), raw])
+                actual = np.frombuffer(pcm, np.float32)
+                error = np.linalg.norm(actual - expected) / np.linalg.norm(expected)
+                print("Native relative error", n, error, flush=True)
+                if not np.isfinite(error) or error > 0.001:
+                    raise ValueError("Native output mismatch")
+            del ref
         subprocess.run([sys.executable, Path(__file__).with_name("multi8_qdq.py"),
                         root / "decoder.onnx", str(args.frames), args.out,
                         *samples[:-1], "--validation", samples[-1]], check=True)
