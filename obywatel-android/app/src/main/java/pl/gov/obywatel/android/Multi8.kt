@@ -145,11 +145,42 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
         }
 
+    private val contextId by lazy {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        digest.update("v1/${BuildConfig.VERSION_CODE}/${android.os.Build.FINGERPRINT}/$backend/".toByteArray())
+        checkNotNull(decoderPath).inputStream().use { input ->
+            val block = ByteArray(65536)
+            while (true) {
+                val count = input.read(block)
+                if (count < 0) break
+                digest.update(block, 0, count)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun publishContext(temp: File, target: File) {
+        val limit = 256L * 1024 * 1024
+        if (temp.length() !in 1L..limit || !temp.renameTo(target)) return
+        val entries = target.parentFile?.listFiles() ?: return
+        var total = 0L
+        for (file in entries.sortedByDescending { it.lastModified() }) {
+            if (file.name.startsWith("pending-")) {
+                if (file.lastModified() < System.currentTimeMillis() - 86400000L) file.delete()
+                continue
+            }
+            total += file.length()
+            if (total > limit) file.delete()
+        }
+    }
+
     private fun decode(z: OnnxTensor, voice: OnnxTensor, run: OrtSession.RunOptions?): FloatArray {
         val frames = z.info.shape.last()
         val samples = multi8Samples(frames)
         require(z.info.shape.contentEquals(longArrayOf(1,192,frames)))
         require(voice.info.shape.contentEquals(longArrayOf(1,512,1)))
+        var pending: File? = null
+        var target: File? = null
         val cached = decoderCache.remove(frames)
         if (cached != null) {
             decoderCache[frames] = cached
@@ -166,8 +197,13 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 oldest.value.first.close()
             }
             val dir = checkNotNull(probe)
-            check(dir.mkdirs() || dir.isDirectory)
-            decoder = OrtSession.SessionOptions().use { config ->
+            fun openDecoder(source: File, export: File? = null): OrtSession = OrtSession.SessionOptions().use { config ->
+                check(dir.mkdirs() || dir.isDirectory)
+                if (export != null) {
+                    config.addConfigEntry("ep.context_enable", "1")
+                    config.addConfigEntry("ep.context_embed_mode", "1")
+                    config.addConfigEntry("ep.context_file_path", export.absolutePath)
+                }
                 config.setIntraOpNumThreads(workerCount)
                 config.setSymbolicDimensionValue("frames",frames)
                 config.setSymbolicDimensionValue("samples",samples)
@@ -178,7 +214,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     else -> error("Nieznany dekoder")
                 }
                 config.enableProfiling(File(dir,"decoder").path)
-                env.createSession(checkNotNull(decoderPath).path,config).also { session ->
+                env.createSession(source.path,config).also { session ->
                     try {
                         val latent = (session.inputInfo.getValue("/Mul_7_output_0").info as TensorInfo).shape
                         val conditioning = (session.inputInfo.getValue("/Unsqueeze_output_0").info as TensorInfo).shape
@@ -196,6 +232,32 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 }
             }
 
+            val original = checkNotNull(decoderPath)
+            val disk = if (backend == "DEC_GPU" || backend == "DEC_DSP") try {
+                val root = File(dir.parentFile, "multi8-qnn")
+                check(root.mkdirs() || root.isDirectory)
+                File(root, "$contextId-$frames-$samples.onnx")
+            } catch (_: Exception) { null } else null
+            target = disk
+            if (disk != null && disk.isFile) {
+                try {
+                    decoder = openDecoder(disk)
+                    runCatching { disk.setLastModified(System.currentTimeMillis()) }
+                } catch (_: Exception) {
+                    runCatching { disk.delete() }
+                }
+            }
+            if (decoder == null && disk != null) {
+                val temp = File(disk.parentFile, "pending-${UUID.randomUUID()}.onnx")
+                try {
+                    decoder = openDecoder(original, temp)
+                    pending = temp
+                } catch (_: Exception) {
+                    // Context export is optional on older QNN drivers.
+                    runCatching { temp.delete() }
+                }
+            }
+            if (decoder == null) decoder = openDecoder(original)
         }
         val active = checkNotNull(decoder)
         val inputs = mapOf("/Mul_7_output_0" to z,"/Unsqueeze_output_0" to voice)
@@ -207,9 +269,11 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         }
         check(pcm.all { it.isFinite() } && pcm.hasReaderSignal())
             verifyProvider(active)
+            pending?.let { temp -> runCatching { publishContext(temp, checkNotNull(target)) } }
             decoderCache[frames] = active to providerReport
             return pcm
         } catch (failure: Throwable) {
+            if (pending == null) runCatching { target?.delete() }
             // Never reuse a decoder after failed or cancelled native inference.
             decoderCache.remove(frames)
             verified = false
@@ -220,6 +284,8 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
             probe?.deleteRecursively()
             throw failure
+        } finally {
+            runCatching { pending?.delete() }
         }
     }
 
@@ -524,13 +590,13 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             currentCoroutineContext().ensureActive()
             val best = results.minByOrNull { it.third } ?: error("Żaden backend nie zadziałał")
             if (style.stockSid != null) {
-                val cpu = results.firstOrNull { it.first == "CPU" }
+                val cpu = results.filter { it.first == "CPU" }.minByOrNull { it.third }
                 val winner = if (cpu != null && best.third >= cpu.third * .95) cpu else best
                 pref(c).edit().putString(stockKey(),winner.first)
                     .putInt(stockKey()+"-workers",winner.second)
                     .putString(stockKey()+"-report",notes.joinToString("\n")).apply()
-                return "Wybrano ${winner.first} • " + results.joinToString { (name, _, rtf) ->
-                    name + " " + java.lang.String.format(java.util.Locale.ROOT,"%.2f",rtf)
+                return "Wybrano ${winner.first} (${winner.second} wątków) • " + results.joinToString { (name, threads, rtf) ->
+                    "$name ($threads) " + java.lang.String.format(java.util.Locale.ROOT,"%.2f",rtf)
                 }
             }
             pref(c).edit().putString("multi8LastReport",notes.joinToString(" | ")).putString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", best.first)
