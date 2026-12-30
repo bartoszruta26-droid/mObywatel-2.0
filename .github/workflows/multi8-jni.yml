@@ -20,8 +20,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0
       - run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.31.6"
+          sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
           cd obywatel-android
           gradle --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5g :app:testDebugUnitTest --tests '*Multi8*' --tests '*Ssml*' --tests '*Flac*' --tests '*Equalizer*' --no-daemon
   check:
@@ -41,7 +44,7 @@ jobs:
           python-version: '3.11'
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y espeak-ng libvulkan-dev mesa-vulkan-drivers glslc libopenblas-dev nlohmann-json3-dev
+          sudo apt-get install -y espeak-ng spirv-headers libvulkan-dev mesa-vulkan-drivers glslc libopenblas-dev nlohmann-json3-dev
           pip install numpy==1.26.4 onnx==1.18.0 onnxruntime==1.23.2 gguf==0.17.1
       - run: |
           url="https://huggingface.co/fox3000foxy/piper-voices-collection/resolve/81171151d112ec74568eaa21f4dcefa4cd69aad2/drewThomasson--Pipertts/content_piper_src_python_multi8plen147.onnx.onnx"
