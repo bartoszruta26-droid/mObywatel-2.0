@@ -30,6 +30,7 @@ struct Signal {
 // A[M,K] (or its transpose) times B[K,N]. Reference path prioritizes parity.
 static void product(bool trans,int m,int n,int k,const float *a,const float *b,float *dst){
 #ifdef MULTI8_VK
+    check(ggml_backend_vk_get_device_count()>0);
     static auto vk=ggml_backend_vk_init(0);
     check(vk);
     auto *ctx=ggml_init({2*1024*1024,nullptr,true});
