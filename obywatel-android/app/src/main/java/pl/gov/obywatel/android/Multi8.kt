@@ -179,6 +179,8 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         val samples = multi8Samples(frames)
         require(z.info.shape.contentEquals(longArrayOf(1,192,frames)))
         require(voice.info.shape.contentEquals(longArrayOf(1,512,1)))
+        var usedQdq = false
+        var fallbackToBase = false
         var pending: File? = null
         var target: File? = null
         val cached = decoderCache.remove(frames)
@@ -210,7 +212,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 config.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
                 when (backend) {
                     "DEC_NNAPI" -> config.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED))
-                    "DEC_GPU","DEC_DSP" -> QnnHtp.register(config,backend.removePrefix("DEC_"))
+                    "DEC_GPU","DEC_DSP","DEC_QNN" -> QnnHtp.register(config,backend.removePrefix("DEC_"))
                     else -> error("Nieznany dekoder")
                 }
                 config.enableProfiling(File(dir,"decoder").path)
@@ -232,11 +234,22 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 }
             }
 
-            val original = checkNotNull(decoderPath)
-            val disk = if (backend == "DEC_GPU" || backend == "DEC_DSP") try {
+            val base = checkNotNull(decoderPath)
+            val variant = File(folder, "qdq/decoder-$frames.onnx")
+            val variantId = if (backend in listOf("DEC_QNN","DEC_DSP") && variant.isFile) {
+                try {
+                    multi8VerifiedVariant(variant)
+                } catch (e: Exception) {
+                    android.util.Log.w("Multi8","Odrzucono QDQ $backend frames=$frames",e)
+                    null
+                }
+            } else null
+            val original = if (variantId != null) variant else base
+            val disk = if (backend in listOf("DEC_GPU","DEC_DSP","DEC_QNN")) try {
                 val root = File(dir.parentFile, "multi8-qnn")
                 check(root.mkdirs() || root.isDirectory)
-                File(root, "$contextId-$frames-$samples.onnx")
+                val key = variantId?.let { "$contextId-$it" } ?: contextId
+                File(root, "$key-$frames-$samples.onnx")
             } catch (_: Exception) { null } else null
             target = disk
             if (disk != null && disk.isFile) {
@@ -257,7 +270,16 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     runCatching { temp.delete() }
                 }
             }
-            if (decoder == null) decoder = openDecoder(original)
+            if (decoder == null) {
+                decoder = try { openDecoder(original) } catch (e: Exception) {
+                    if (variantId == null || e is CancellationException) throw e
+                    android.util.Log.w("Multi8","Błąd otwarcia QDQ $backend frames=$frames",e)
+                    target = null
+                    fallbackToBase = true
+                    openDecoder(base)
+                }
+            }
+            usedQdq = variantId != null && !fallbackToBase
         }
         val active = checkNotNull(decoder)
         val inputs = mapOf("/Mul_7_output_0" to z,"/Unsqueeze_output_0" to voice)
@@ -269,6 +291,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         }
         check(pcm.all { it.isFinite() } && pcm.hasReaderSignal())
             verifyProvider(active)
+            if (usedQdq) providerReport += " • QDQ uint8"
             pending?.let { temp -> runCatching { publishContext(temp, checkNotNull(target)) } }
             decoderCache[frames] = active to providerReport
             return pcm
@@ -432,7 +455,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             return listOf("CPU") +
                 (if ("XNNPACK" in available) listOf("XNNPACK") else emptyList()) +
                 (if ("NNAPI" in available) listOf("NNAPI","NNAPI_FP16","NNAPI_FIXED") else emptyList()) +
-                (if (QnnHtp.available()) listOf("GPU_FIXED","DEC_GPU","DEC_DSP") else emptyList())
+                (if (QnnHtp.available()) listOf("GPU_FIXED","DEC_GPU","DEC_DSP","DEC_QNN") else emptyList())
         }
 
         suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle, bindings: MutableMap<Int,PiperSource>? = null, benchmark: Boolean = false): Pair<FloatArray, String> =
