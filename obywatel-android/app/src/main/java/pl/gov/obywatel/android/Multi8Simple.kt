@@ -206,6 +206,7 @@ internal fun SimpleMulti8Reader(source: String) {
                 p.edit().putBoolean("nativeGGUF",false).apply()
                 status="Włączono ONNX"
             }) { Text("Używaj ONNX") }
+            if (Multi8.onnxInstalled(c)) {
             Text("Przy wolnej pamięci lektor dzieli CPU na dwie grupy. Zmiana liczby wątków obowiązuje od następnego odczytu.")
             Text("Wątki CPU • ${style.threads}")
             Slider(value=style.threads.toFloat(), valueRange=1f..7f, steps=5, enabled=!busy && !playing,
@@ -222,7 +223,7 @@ internal fun SimpleMulti8Reader(source: String) {
             OutlinedButton(enabled=!busy && !playing,onClick={runTask {
                 Multi8.stockBenchmark(c,style,extended=true) { status=it }
             }}) { Text("Pełny test akceleracji") }
-            Text("DEC_GPU, DEC_DSP i DEC_NNAPI testują osobny dekoder ze stałymi wymiarami. Pierwsza próba wymaga 200 MB wolnego miejsca. HTP jest pomijany.")
+            }
             Multi8.stockReport(c)?.let { report -> ReaderDetails("Wyniki i użyte operatory") { Text(report) } }
         }
         Text("Zapis pliku audio",style=MaterialTheme.typography.titleMedium)
