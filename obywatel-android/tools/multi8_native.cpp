@@ -30,6 +30,19 @@ struct Signal {
 // A[M,K] (or its transpose) times B[K,N]. Reference path prioritizes parity.
 static void product(bool trans,int m,int n,int k,const float *a,const float *b,float *dst){
 #ifdef MULTI8_VK
+    // Avoid large N dispatches on Mesa and bound the intermediate Vulkan buffers.
+    if(n>1024){
+        for(int start=0;start<n;start+=1024){
+            int width=min(1024,n-start);
+            vector<float> part(k*width), result(m*width);
+            for(int j=0;j<k;j++)
+                copy_n(b+j*n+start,width,part.data()+j*width);
+            product(trans,m,width,k,a,part.data(),result.data());
+            for(int i=0;i<m;i++) for(int j=0;j<width;j++)
+                dst[i*n+start+j]+=result[i*width+j];
+        }
+        return;
+    }
     check(ggml_backend_vk_get_device_count()>0);
     static auto vk=ggml_backend_vk_init(0);
     check(vk);
