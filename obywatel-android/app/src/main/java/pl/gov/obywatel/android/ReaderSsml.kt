@@ -73,8 +73,22 @@ internal object ReaderSsml {
         }
     }
 
+    internal fun plainText(text: String): String {
+        if (!text.contains('<')) return text
+        if (!Regex("""(?i)</?(speak|break|prosody|emphasis|say-as|sub|voice|phoneme|s|p)\b""").containsMatchIn(text)) return text
+        val doc=org.jsoup.Jsoup.parse(text,"",org.jsoup.parser.Parser.xmlParser())
+        doc.select("break").forEach { it.before(org.jsoup.nodes.TextNode(" ")) }
+        doc.select("s,p").forEach { it.after(org.jsoup.nodes.TextNode("\n")) }
+        return doc.wholeText().trim()
+    }
+
     suspend fun prepare(c: Context?, text: String, mode: String, gap: Int = 60): String = withContext(Dispatchers.Default) {
-        if (mode=="OFF" || text.isBlank() || text.trimStart().startsWith("<speak")) return@withContext text
+        if (text.isBlank()) return@withContext text
+        if (mode=="OFF") return@withContext plainText(text)
+        if (text.trimStart().startsWith("<speak")) {
+            if (Regex("""<[^>]{513}""").containsMatchIn(text)) return@withContext plainText(text)
+            return@withContext text
+        }
         val choice = if (mode=="AUTO" && c!=null) try {
             withTimeoutOrNull(6000L) {
                 val model = activeQwen(c)?.takeIf { it.isBielik } ?: return@withTimeoutOrNull null

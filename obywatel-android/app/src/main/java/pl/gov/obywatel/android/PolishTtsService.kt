@@ -85,7 +85,7 @@ class PolishTtsService : TextToSpeechService() {
                 return
             }
             // Fixed output format for the entire Android TTS request.
-            val outputRate = if (getSharedPreferences(STOCK, 0).getBoolean("hq", true)) stockStyle().soxrRate else Multi8.RATE
+            val outputRate = stockStyle().let { if(it.soxrEnabled) it.soxrRate else Multi8.RATE }
             if (callback.start(outputRate, AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) return
             val buffer = ByteArray(callback.maxBufferSize.coerceAtMost(8192) and -2)
             check(buffer.isNotEmpty())

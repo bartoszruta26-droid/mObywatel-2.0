@@ -16,7 +16,7 @@ import kotlinx.coroutines.*
 internal const val STOCK = "piper_multi8_simple"
 internal fun ReaderStyle.asStock(sid: Int) = copy(stockSid=sid.coerceIn(0,7),
     backend="PIPER_AUTO", slot=0, dialogue=-1, cast=emptyMap(), dspStrength=0f,
-    piperBlend=0f, ssmlMode="LOCAL", neural=false, resume=false, timer=0)
+    piperBlend=0f, ssmlMode=if(ssmlMode=="OFF") "OFF" else "LOCAL", neural=false, resume=false, timer=0)
 
 internal fun Context.stockStyle() = readerStyle(STOCK).asStock(
     getSharedPreferences(STOCK,0).getInt("sid",0))
@@ -29,7 +29,7 @@ internal fun SimpleMulti8Reader(source: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var text by remember(source) { mutableStateOf(source) }
     var style by remember { mutableStateOf(c.stockStyle()) }
-    var hq by remember { mutableStateOf(p.getBoolean("hq",true)) }
+    var hq by remember { mutableStateOf(p.getBoolean("flacMonitor",false)) }
     var ready by remember { mutableStateOf(Multi8.installed(c)) }
     var status by remember { mutableStateOf("") }
     var task by remember { mutableStateOf<Job?>(null) }
@@ -43,7 +43,7 @@ internal fun SimpleMulti8Reader(source: String) {
         p.edit().putInt("sid",checkNotNull(next.stockSid)).apply()
         c.saveStyle(next,STOCK)
     }
-    fun request() = ReadingJob(text,"","","pl","",1f,hq,true,true,"",style)
+    fun request() = ReadingJob(text,"","","pl","",1f,style.soxrEnabled,true,true,"",style)
     fun runTask(work: suspend () -> String) {
         if (task != null) return
         task = scope.launch(start=CoroutineStart.LAZY) {
@@ -189,7 +189,18 @@ internal fun SimpleMulti8Reader(source: String) {
             Text("Zmiany obejmą fragmenty, które nie zostały jeszcze przygotowane.")
         }
         SimpleToneSliders(style,::update)
-        ReaderDetails("Jakość i SoXR • ${style.soxrRate} Hz") {
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            Switch(checked=style.soxrEnabled,enabled=editable,onCheckedChange={
+                update(style.copy(soxrEnabled=it))
+            })
+            Text(" SoXR")
+            Spacer(Modifier.weight(1f))
+            Switch(checked=style.ssmlMode!="OFF",enabled=editable,onCheckedChange={
+                update(style.copy(ssmlMode=if(it) "LOCAL" else "OFF"))
+            })
+            Text(" SSML")
+        }
+        if (style.soxrEnabled) ReaderDetails("Jakość i SoXR • ${style.soxrRate} Hz") {
             Text("Precyzja SoXR • ${style.soxrBits} bit")
             Slider(value=style.soxrBits.toFloat(),valueRange=16f..28f,steps=11,enabled=editable,
                 onValueChange={update(style.copy(soxrBits=kotlin.math.round(it).toInt()))})
@@ -200,9 +211,9 @@ internal fun SimpleMulti8Reader(source: String) {
             Row {
                 Switch(checked=hq,enabled=editable,onCheckedChange={
                     hq=it
-                    p.edit().putBoolean("hq",it).apply()
+                    p.edit().putBoolean("flacMonitor",it).apply()
                 })
-                Text(" Odsłuch FLAC z SoXR")
+                Text(" Odsłuch FLAC zamiast PCM")
             }
             Text("WAV i FLAC zachowują wybraną częstotliwość. MP3, AAC i OGG używają 48 kHz.")
         }
@@ -210,7 +221,10 @@ internal fun SimpleMulti8Reader(source: String) {
             ReaderChoice("Czytanie",style.readMode,TtsReadingPlanner.modes) {
                 update(style.copy(readMode=it))
             }
-            Multi8Live(style,hq,!busy,0)
+            Text("Bufor wyprzedzający • ${style.bufferSec} s")
+            Slider(value=style.bufferSec.toFloat(),valueRange=2f..10f,steps=7,enabled=editable,
+                onValueChange={update(style.copy(bufferSec=kotlin.math.round(it).toInt()))})
+            Multi8Live(style,style.soxrEnabled,!busy,0)
         }
         VoiceMasteringPanel(style.mastering,busy) { update(style.copy(mastering=it)) }
         TextButton(onClick={update(ReaderStyle(threads=style.threads).asStock(style.stockSid ?: 0))}) { Text("Przywróć neutralne brzmienie") }

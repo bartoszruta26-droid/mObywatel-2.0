@@ -9,9 +9,9 @@ import com.arthenica.ffmpegkit.ReturnCode
 import kotlinx.coroutines.*
 import java.io.File
 
-internal fun encodeReaderFiles(manifest: File, output: File, format: AudioExport, rate: Int = MULTI8_HQ_RATE, precision: Int = 20) {
+internal fun encodeReaderFiles(manifest: File, output: File, format: AudioExport, rate: Int = MULTI8_HQ_RATE, precision: Int = 20, soxr: Boolean = true) {
     val session = FFmpegKit.executeWithArguments(arrayOf("-nostdin", "-y", "-f", "concat",
-        "-i", manifest.absolutePath, "-vn", *readerEncoding(format,rate,precision), output.absolutePath))
+        "-i", manifest.absolutePath, "-vn", *readerEncoding(format,rate,precision,soxr), output.absolutePath))
     check(ReturnCode.isSuccess(session.returnCode) && output.length() > 0) { "Błąd kodowania $format" }
 }
 
