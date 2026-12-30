@@ -21,9 +21,9 @@ jobs:
         with:
           gradle-version: '9.3.1'
       - run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" "ndk;29.0.13113456"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.31.6"
           cd obywatel-android
-          gradle :app:testDebugUnitTest --tests '*Multi8*' --tests '*Ssml*' --tests '*Flac*' --tests '*Equalizer*' --no-daemon
+          gradle --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5g :app:testDebugUnitTest --tests '*Multi8*' --tests '*Ssml*' --tests '*Flac*' --tests '*Equalizer*' --no-daemon
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -36,6 +36,9 @@ jobs:
           mkdir llama
           tar -xf llama.tar.gz --strip-components=1 -C llama
           g++ -std=c++17 -DMULTI8_JNI -DMULTI8_VK -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -Illama/ggml/include -Illama/vendor -fsyntax-only obywatel-android/tools/multi8_native.cpp
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y espeak-ng libvulkan-dev mesa-vulkan-drivers glslc libopenblas-dev nlohmann-json3-dev
