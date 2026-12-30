@@ -24,16 +24,12 @@ jobs:
           url="https://huggingface.co/fox3000foxy/piper-voices-collection/resolve/81171151d112ec74568eaa21f4dcefa4cd69aad2/drewThomasson--Pipertts/content_piper_src_python_multi8plen147.onnx.onnx"
           curl -fsSL --retry 3 "$url" -o voice.onnx
           curl -fsSL --retry 3 "$url.json" -o voice.onnx.json
-          PYTHONPATH=obywatel-android/tools python - <<'PY'
-          from multi8_calibrate import *
-          import onnx
-          from collections import Counter
-          split(Path("voice.onnx"),Path("."))
-          g=onnx.load("front.onnx").graph
-          for op in sorted(set(n.op_type for n in g.node)):
-              attrs=Counter(str({a.name:onnx.helper.get_attribute_value(a) for a in n.attribute if a.name!="value"}) for n in g.node if n.op_type==op)
-              print("OP",op,list(attrs)[:10])
-          print("PARAMS",Counter((x.data_type,len(x.dims)) for x in g.initializer))
-          for i,n in enumerate(g.node):
-              if n.op_type in ("RandomNormalLike","MatMul","Conv","Softmax") and (i<520 or n.op_type=="RandomNormalLike"): print("NODE",i,n.name,list(n.input)[:2])
-          PY
+          python obywatel-android/tools/multi8_front.py
+          curl -fsSL https://github.com/ggml-org/llama.cpp/archive/1579b02545274244eb159d204218d8dfab37baf0.tar.gz -o llama.tar.gz
+          mkdir llama
+          tar -xf llama.tar.gz --strip-components=1 -C llama
+          cmake -S llama -B build -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF
+          cmake --build build --target ggml-base -j 3
+          lib=$(dirname "$(find build -name 'libggml-base.so' | head -1)")
+          g++ -O2 -std=c++17 -DMULTI8_FRONT -Illama/ggml/include obywatel-android/tools/multi8_native.cpp -L"$lib" -Wl,-rpath,"$lib" -lggml-base -lopenblas -o front
+          OPENBLAS_NUM_THREADS=2 ./front

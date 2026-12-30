@@ -265,6 +265,31 @@ extern "C" JNIEXPORT jfloatArray JNICALL JNI_FN(renderModel)(JNIEnv *e,jobject,j
     }catch(...){resident=nullptr;return nullptr;}
 }
 #else
+#ifdef MULTI8_FRONT
+#include "multi8_front.hpp"
+int main(){
+    ggml_context *ctx=nullptr;
+    auto f=gguf_init_from_file("front.gguf",{false,&ctx});
+    check(f&&ctx);
+    auto g=J::parse(gguf_get_val_str(f,gguf_find_key(f,"piper.front")));
+    mt19937 rng(42);
+    for(int i=0;i<3;i++){
+        string n=to_string(i);
+        J spec;ifstream("case"+n)>>spec;
+        auto out=front(ctx,g,spec[0].get<D>(),i,{0,1,0},rng);
+        ifstream ref("expected"+n,ios::binary);
+        cerr<<"frames "<<out.first.d.back()<<" expected "<<spec[2]<<endl;
+        check(out.first.d.back()==spec[2]);
+        for(auto *t:{&out.first,&out.second}){
+            double err=0,norm=0;
+            for(float x:t->x){float a;check(bool(ref.read((char*)&a,4)));err+=pow(a-x,2);norm+=a*a;}
+            cerr<<"front error "<<sqrt(err/norm)<<endl;
+            check(err<0.0001*norm);
+        }
+    }
+    gguf_free(f);ggml_free(ctx);
+}
+#else
 int main(int argc,char **argv){
     check(argc==4);
     ggml_context *ctx=nullptr;
@@ -283,5 +308,7 @@ int main(int argc,char **argv){
     gguf_free(file);
     ggml_free(ctx);
 }
+
+#endif
 
 #endif
