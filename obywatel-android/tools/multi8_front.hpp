@@ -271,6 +271,8 @@ static pair<T,T> front(ggml_context *ctx,const J &graph,D ids,int sid,F scales,m
                 else throw runtime_error(op);
             }
         }
+        if(op=="ReduceMax" && y.size()==1 && dest=="/ReduceMax_output_0")
+            check(y.x[0]>0 && y.x[0]<=1024);
         v[dest]=move(y);
         for(auto &k:args)if(--uses[k.get<string>()]==0 && k!="/Unsqueeze_output_0")v.erase(k.get<string>());
         step++;

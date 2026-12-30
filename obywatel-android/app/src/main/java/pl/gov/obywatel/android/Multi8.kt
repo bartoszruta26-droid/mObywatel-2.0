@@ -497,8 +497,9 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         }
                         (bindings?.getOrPut(-1-sid) { snapshot() } ?: snapshot()).blend
                     } else multi8Strength(sid, chosen.blend, style.piperBlend)
-                    val available = if(standalone || (stock && settings.getBoolean("nativeGGUF",false))) listOf("DEC_VULKAN") else extendedMulti8Engines(backends())
-                    val requested = if (stock && settings.getBoolean("nativeGGUF",false)) "DEC_VULKAN" else when (style.backend) {
+                    val useNative = standalone || (stock && settings.getBoolean("nativeGGUF",false))
+                    val available = if(useNative) listOf("DEC_VULKAN") else extendedMulti8Engines(backends())
+                    val requested = if (useNative) "DEC_VULKAN" else when (style.backend) {
                         "PIPER_AUTO" -> pref(c).getString(stockKey(),null)?.takeIf {
                             it in available
                         } ?: "CPU"
