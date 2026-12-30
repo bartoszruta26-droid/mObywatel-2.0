@@ -175,10 +175,15 @@ void throwJava(JNIEnv * env, const char * type, const char * message) {
     }
 }
 
+struct LoadFailure { const char *code; };
+
 template<typename Result, typename Function>
 Result translated(JNIEnv * env, Result fallback, Function action) {
     try { return action(); }
     catch (const PendingJavaException &) { /* The JVM already owns the exception. */ }
+    catch (const LoadFailure &failure) {
+        throwJava(env, "java/lang/IllegalStateException", failure.code);
+    }
     catch (const PromptFull &) {
         throwJava(env, "java/lang/IllegalArgumentException", "GGUF_CONTEXT_FULL");
     }
@@ -343,7 +348,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
                 parameters.n_gpu_layers = session->gpuLayers;
                 break;
             }
-            if (!session->devices[0]) throw std::runtime_error("Vulkan unavailable");
+            if (!session->devices[0]) throw LoadFailure{"GGUF_VULKAN"};
         }
 #endif
         parameters.load_mode = session->useMap ? LLAMA_LOAD_MODE_MMAP : LLAMA_LOAD_MODE_NONE;
@@ -353,13 +358,13 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         parameters.progress_callback_user_data = session.get();
         session->model = llama_model_load_from_file_ptr(session->modelFile.get(), parameters);
         checkCancelled(*session);
-        if (!session->model) throw std::runtime_error("Model loading failed");
+        if (!session->model) throw LoadFailure{"GGUF_WEIGHTS"};
         if (session->vocabularyOnly) return 0;
         if (llama_model_has_encoder(session->model) || !llama_model_has_decoder(session->model))
-            throw std::invalid_argument("Unsupported model architecture");
+            throw LoadFailure{"GGUF_ARCH"};
         auto contextParameters = llama_context_default_params();
         if (session->fixedWindow && llama_model_n_ctx_train(session->model) < static_cast<uint32_t>(session->contextTokens))
-            throw std::invalid_argument("Requested window exceeds model context");
+            throw LoadFailure{"GGUF_WINDOW"};
         session->contextTokens = qwenContext(session->model, session->contextTokens, contextParameters, session->keyBits, session->fixedWindow);
         checkCancelled(*session);
         contextParameters.n_ctx = session->contextTokens;
@@ -383,15 +388,17 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         session->context = llama_init_from_model(session->model, contextParameters);
         checkCancelled(*session);
         // Retry only the cache format, preserving the selected context.
-        if (!session->context && session->pagedBatch && contextParameters.type_v != GGML_TYPE_F16) {
-            // Fall back without re-reading the weights on backends lacking quantized V.
+        if (!session->context && !session->gpuLayers) {
+            // Retry with the same window and loaded weights on a conservative CPU path.
+            contextParameters.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED;
+            contextParameters.type_k = GGML_TYPE_F16;
             contextParameters.type_v = GGML_TYPE_F16;
             contextParameters.n_batch = 64;
             contextParameters.n_ubatch = 32;
             session->context = llama_init_from_model(session->model, contextParameters);
             checkCancelled(*session);
         }
-        if (!session->context) throw std::runtime_error("Context creation failed");
+        if (!session->context) throw LoadFailure{"GGUF_CONTEXT"};
         return 0;
     });
 }

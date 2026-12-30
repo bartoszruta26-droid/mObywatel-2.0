@@ -81,7 +81,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
     private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {},
         safe: Boolean = !testing && prefs.getString("safe_pack", null) == pack.key,
         layers: Int = 0, engineReport: (String) -> Unit = report, longReply: Boolean = false, preset: GgufPreset?,
-        backend: String = "CPU", benchmark: Boolean = false): LlamaCppProvider {
+        backend: String = "CPU", benchmark: Boolean = false, retryableLoad: () -> Unit = {}): LlamaCppProvider {
         val paged = preset != null
         val attempt = paged && prefs.getBoolean(GGUF_TRY, false)
         require(selectablePack(pack.key) == pack)
@@ -130,7 +130,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
             RemoteModelBridge(context.applicationContext, if (pack.onnx) pack.parts.last().name else null,
                 safe || paged || options.mmap, if (safe) 16 else (preset?.bits ?: options.keyBits),
                 if (safe || paged) 0 else layers, pack.isDistill38, safe && pack.isDistill38, report = engineReport,
-                onnxBackend = backend, benchmark = benchmark,
+                onnxBackend = backend, benchmark = benchmark, retryableLoad = retryableLoad,
                 onPrepared = if (testing && paged) ({ label: String -> processLabel = label }) else null,
                 onWindow = if (!testing) ({ actual: Int ->
                     prefs.edit().putString("last_window_model", pack.key).putInt("last_window", actual).apply()
@@ -237,7 +237,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
             }
             report("Ponawiam test GGUF na CPU • mmap • FP16 • 64/32")
             safe = true
-            result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, true, 0, engineReport = report, preset = preset),
+            result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, true, 0, engineReport = diagnostic, preset = preset),
                 id, polishCheck = pack.isBielik, timeoutMs = timeout)
         }
         activationMode = when {
@@ -300,18 +300,37 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
                         tested in 1..8 && prefs.getBoolean("tested_auto", false) == config.autoGpu &&
                         (if (config.autoGpu) tested <= autoLayers(now) else tested == config.gpuLayers) &&
                         LlamaJniBridge.vulkanBuilt()
-                    val engine = provider(window, when {
-                        (now.thermal ?: 0) >= 3 || now.low -> minOf(2, threads)
-                        now.thermal == null || now.thermal >= 2 -> minOf(4, threads)
-                        else -> threads
-                    }, false, preset = preset, engineReport = { lastFailure = it }, report = { lastFailure = "$it Wybrane okno: $window tokenów." },
-                        longReply = longReply, layers = if (useGpu) tested else 0,
-                        backend = if (pack.onnx && (now.thermal ?: 0) < 3 &&
-                            prefs.getString("tested_mode", null) == onnxMode() &&
-                            prefs.getString("tested_hash", null) == pack.parts.first().hash)
-                            prefs.getString("tested_onnx", "CPU") ?: "CPU" else "CPU")
-                    LlamaLocalReply.generate(engine, id, input, prior, onPreview = progress, onMetrics = record,
-                        profile = profile, longReply = longReply, selectedOutput = selectedOutput, flexible = !pack.onnx)
+                    val retry = java.util.concurrent.atomic.AtomicBoolean(false)
+                    val alreadySafe = prefs.getString("safe_pack", null) == pack.key
+                    suspend fun runModel(compatibility: Boolean): String? {
+                        val engine = provider(window, when {
+                            (now.thermal ?: 0) >= 3 || now.low -> minOf(2, threads)
+                            now.thermal == null || now.thermal >= 2 -> minOf(4, threads)
+                            else -> threads
+                        }, false, safe = compatibility, preset = preset, retryableLoad = { retry.set(true) },
+                            engineReport = { lastFailure = "$it Okno: $window tokenów." }, report = { lastFailure = "$it Wybrane okno: $window tokenów." },
+                            longReply = longReply, layers = if (useGpu) tested else 0,
+                            backend = if (pack.onnx && (now.thermal ?: 0) < 3 &&
+                                prefs.getString("tested_mode", null) == onnxMode() &&
+                                prefs.getString("tested_hash", null) == pack.parts.first().hash)
+                                prefs.getString("tested_onnx", "CPU") ?: "CPU" else "CPU")
+                        return LlamaLocalReply.generate(engine, id, input, prior, onPreview = progress, onMetrics = record,
+                            profile = profile, longReply = longReply, selectedOutput = selectedOutput, flexible = !pack.onnx)
+                    }
+                    val answer = runModel(alreadySafe)
+                    if (answer != null || pack.onnx || alreadySafe || !retry.get()) return@generate answer
+                    currentCoroutineContext().ensureActive()
+                    val refreshed = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
+                    if (refreshed.low || (refreshed.thermal ?: 0) >= 3 || activeQwen(context) != pack)
+                        return@generate null
+                    // Retry only before generation, without changing the user-selected window.
+                    retry.set(false)
+                    val recovered = runModel(true)
+                    if (!recovered.isNullOrBlank() && activeQwen(context) == pack) {
+                        prefs.edit().putString("safe_pack",pack.key).putInt("tested_layers",0).apply()
+                        lastFailure = null
+                    }
+                    recovered
                 }
             }
             if (extractOnly || !pack.isQwenFamily() || !ModelJson.translating(context)) {

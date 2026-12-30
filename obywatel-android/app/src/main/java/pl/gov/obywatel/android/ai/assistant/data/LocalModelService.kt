@@ -48,9 +48,9 @@ class LocalModelService : Service() {
                 } catch (_: LinkageError) {
                     out.setDataPosition(0)
                     out.writeInt(3)
-                } catch (_: Exception) {
+                } catch (e: Exception) {
                     out.setDataPosition(0)
-                    out.writeInt(1)
+                    out.writeInt(if (code != LOAD) 1 else ggufLoadCode(e.message))
                 }
             }
             return true
@@ -125,7 +125,8 @@ internal class RemoteModelBridge(
     val adaptiveOutput: Boolean, private val report: (String) -> Unit,
     private val pagedBatch: Int, private val fixedWindow: Boolean,
     private val onWindow: ((Int) -> Unit)?, private val onPrepared: ((String) -> Unit)?,
-    private val onnxBackend: String = "CPU", private val benchmark: Boolean = false
+    private val onnxBackend: String = "CPU", private val benchmark: Boolean = false,
+    private val retryableLoad: () -> Unit = {}
 ) : LlamaBridge {
     private val ready = CountDownLatch(1)
     @Volatile private var remote: IBinder? = null
@@ -162,7 +163,13 @@ internal class RemoteModelBridge(
             check(binder.transact(code, input, output, 0))
             val error = output.readInt()
             if (error != 0) {
+                if (code == LOAD && vocabulary == null && retryGgufLoad(error)) retryableLoad()
                 report(when {
+                    error == 4 -> "Silnik nie załadował wag GGUF ($layers warstw GPU, mmap=$map)."
+                    error == 5 -> "Wybrane okno przekracza limit modelu GGUF. Wybierz krótszy kontekst."
+                    error == 6 -> "Wagi GGUF załadowane. Nie udało się utworzyć kontekstu ($bits bit, GPU: $layers)."
+                    error == 7 -> "Silnik nie obsługuje architektury tego modelu."
+                    error == 8 -> "Urządzenie Vulkan jest niedostępne."
                     error == 2 -> "Brak pamięci silnika. Wybierz mniejszy model lub krótszy kontekst."
                     error == 3 -> "Biblioteka silnika jest niedostępna na tym urządzeniu."
                     code == LOAD -> "Nie udało się załadować wag lub utworzyć kontekstu."
@@ -251,3 +258,14 @@ internal class RemoteModelBridge(
         } finally { unbind() }
     }
 }
+
+internal fun ggufLoadCode(message: String?): Int = when (message) {
+    "GGUF_WEIGHTS" -> 4
+    "GGUF_WINDOW" -> 5
+    "GGUF_CONTEXT" -> 6
+    "GGUF_ARCH" -> 7
+    "GGUF_VULKAN" -> 8
+    else -> 1
+}
+
+internal fun retryGgufLoad(code: Int): Boolean = code == 4 || code == 6 || code == 8
