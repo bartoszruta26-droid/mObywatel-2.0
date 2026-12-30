@@ -13,6 +13,9 @@ on:
       - "obywatel-android/app/src/main/cpp/llama/**"
       - "obywatel-android/app/src/main/java/pl/gov/obywatel/android/Multi8*.kt"
       - "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ReaderStudio.kt"
+      - "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ReaderEngine.kt"
+      - "obywatel-android/app/src/main/java/pl/gov/obywatel/android/DownloadedQwen.kt"
+      - "obywatel-android/tools/multi8_native.cpp"
 permissions:
   contents: write
 
@@ -161,7 +164,7 @@ jobs:
           overwrite_files: true
           body: |
             APK ARM64 z kompilacji commit ${{ github.sha }}.
-            LLM: Vulkan / CPU. Lektor: ONNX Runtime QNN, NNAPI, XNNPACK / CPU zależnie od zgodności grafu.
+            LLM: Vulkan / CPU. Lektor: Multi8 GGUF Vulkan / CPU lub ONNX Runtime QNN, NNAPI, XNNPACK / CPU zależnie od zgodności grafu.
             Obecność bibliotek sprawdzono w pakiecie; działanie akceleratorów wymaga pomiaru na urządzeniu.
             Tryb podpisu: ${{ steps.standalone-sign.outputs.configured == 'true' && 'stabilny klucz wydania' || 'tymczasowy klucz debugowy GitHub Actions' }}.
             Przy niezgodnym podpisie zachowaj kopię danych i modeli przed zmianą instalacji.
