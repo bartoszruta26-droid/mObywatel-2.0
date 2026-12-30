@@ -407,7 +407,8 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             Multi8(dir(c), threads=threads)
         }
         private fun dir(c: Context) = File(c.noBackupFilesDir, "multi8-pl-v1")
-        fun installed(c: Context) = File(dir(c), "voice.onnx").length() == 128276666L &&
+        fun installed(c: Context) = Multi8Native.ready(dir(c)) || onnxInstalled(c)
+        fun onnxInstalled(c: Context) = File(dir(c), "voice.onnx").length() == 128276666L &&
             File(dir(c), "voice.onnx.json").length() == 6988L
 
         suspend fun install(c: Context, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
@@ -486,6 +487,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val chosen = style.stockSid?.let { PiperSource(ENGINE,it.toString()) }
                         ?: bindings?.getOrPut(style.slot) { selected(c, style.slot) } ?: selected(c, style.slot)
                     val sid = chosen.speaker.toInt()
+                    val standalone = !onnxInstalled(c) && Multi8Native.ready(dir(c))
                     val stock = style.stockSid != null && !benchmark && style.backend == "PIPER_AUTO"
                     val settings = c.getSharedPreferences(STOCK,0)
                     val blend = if (stock) {
@@ -495,7 +497,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         }
                         (bindings?.getOrPut(-1-sid) { snapshot() } ?: snapshot()).blend
                     } else multi8Strength(sid, chosen.blend, style.piperBlend)
-                    val available = if(stock && settings.getBoolean("nativeGGUF",false)) listOf("DEC_VULKAN") else extendedMulti8Engines(backends())
+                    val available = if(standalone || (stock && settings.getBoolean("nativeGGUF",false))) listOf("DEC_VULKAN") else extendedMulti8Engines(backends())
                     val requested = if (stock && settings.getBoolean("nativeGGUF",false)) "DEC_VULKAN" else when (style.backend) {
                         "PIPER_AUTO" -> pref(c).getString(stockKey(),null)?.takeIf {
                             it in available
@@ -512,7 +514,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val selectedBackend = if (requested in available && (testing || (cooling[requested] ?: 0L) <= now) &&
                         (requested in listOf("CPU", "XNNPACK") || (!memory.lowMemory && memory.availMem > memory.threshold + 350000000L)))
                         requested else "CPU"
-                    if (testing && selectedBackend != requested)
+                    if ((testing || standalone) && selectedBackend != requested)
                         error("Za mało wolnej pamięci lub brak sterownika")
                     suspend fun speak(mode: String): Pair<FloatArray, String> {
                         val workers = if (style.backend=="PIPER_AUTO" && mode==requested)
@@ -538,7 +540,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         if (selectedBackend != requested) result.first to "${result.second} • $requested niedostępny" else result
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) {
-                        if (testing || selectedBackend == "CPU") throw e
+                        if (standalone || testing || selectedBackend == "CPU") throw e
                         ensureActive()
                         if (selectedBackend == "DEC_VULKAN") {
                             android.util.Log.w("Multi8","Błąd GGUF, powrót do ONNX",e)
@@ -549,7 +551,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         val result = speak("CPU")
                         result.first to "CPU • powrót z $selectedBackend (${e.javaClass.simpleName})"
                     } catch (e: LinkageError) {
-                        if (testing || selectedBackend == "CPU") throw e
+                        if (standalone || testing || selectedBackend == "CPU") throw e
                         ensureActive()
                         if (selectedBackend == "DEC_VULKAN") {
                             android.util.Log.w("Multi8","Błąd GGUF, powrót do ONNX",e)
@@ -571,7 +573,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             tuning.withLock { measure(c,style,!extended,progress) }
         private fun profileKey() = "multi8Auto-v3-${BuildConfig.VERSION_CODE}"
         suspend fun calibrate(c: Context, style: ReaderStyle, progress: (String)->Unit) {
-            if (style.backend!="AUTO" || pref(c).contains(profileKey())) return
+            if (!onnxInstalled(c) || style.backend!="AUTO" || pref(c).contains(profileKey())) return
             tuning.withLock {
                 if (pref(c).contains(profileKey()) || !installed(c)) return@withLock
                 val ram = android.app.ActivityManager.MemoryInfo()

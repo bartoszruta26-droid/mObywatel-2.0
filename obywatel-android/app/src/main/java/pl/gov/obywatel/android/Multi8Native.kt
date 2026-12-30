@@ -49,14 +49,18 @@ internal class Multi8Native(private val file: File) : AutoCloseable {
 
     companion object {
         const val ID = "e01bcc1382ba6351d4a5ce686273c93fcabcf3d7b1e4c53f43a5899df613d442"
+        const val CONFIG = "voice.onnx.json"
+        const val CONFIG_ID = "0730f22acfd82f603a400bd0fe9953597120170c4a6e32476963ab88562e316e"
+        fun ready(root: File) = File(root,NAME).isFile && File(root,FRONT).isFile &&
+            File(root,CONFIG).length()==6988L
         const val FRONT = "front.gguf"
         const val FRONT_ID = "002aa5551d4fe4ff12921ab902e4180e6414b1b22ed44ec40f35dd2bd36908a5"
         const val NAME = "multi8-decoder.gguf"
         suspend fun install(c: Context, uri: Uri) = withContext(Dispatchers.IO) {
             val root = File(c.noBackupFilesDir,"multi8-pl-v1")
-            check(root.isDirectory)
+            check(root.mkdirs() || root.isDirectory)
             val temp = File.createTempFile("decoder-", ".gguf",root)
-            val manifest = File(temp.path+".sha256")
+
             try {
                 checkNotNull(c.contentResolver.openInputStream(uri)).use { input ->
                     temp.outputStream().use { out ->
@@ -72,13 +76,16 @@ internal class Multi8Native(private val file: File) : AutoCloseable {
                         }
                     }
                 }
-                manifest.writeText(if (temp.length()>64000000L) FRONT_ID else ID)
-                val id=multi8VerifiedVariant(temp)
-                require(id==ID || id==FRONT_ID) { "Niezgodny plik GGUF Multi8" }
-                val dest=File(root,if(id==ID) NAME else FRONT)
+                val id=multi8FileId(temp)
+                val dest=File(root, when(id) {
+                    ID -> NAME
+                    FRONT_ID -> FRONT
+                    CONFIG_ID -> CONFIG
+                    else -> error("Nieznany plik Multi8")
+                })
                 File(dest.path+".sha256").writeText(id)
                 check(temp.renameTo(dest))
-            } finally { temp.delete(); manifest.delete() }
+            } finally { temp.delete() }
         }
     }
 }

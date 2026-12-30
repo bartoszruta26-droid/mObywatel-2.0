@@ -58,9 +58,11 @@ internal fun SimpleMulti8Reader(source: String) {
         if (uri != null) runTask {
             Multi8Native.install(c,uri)
             val dir=java.io.File(c.noBackupFilesDir,"multi8-pl-v1")
+            ready=Multi8.installed(c)
             val decoder=java.io.File(dir,Multi8Native.NAME).isFile
             p.edit().putBoolean("nativeGGUF",decoder).apply()
             when {
+                !java.io.File(dir,Multi8Native.CONFIG).isFile -> "Dodaj konfigurację voice.onnx.json"
                 !decoder -> "Dodaj jeszcze multi8-decoder.gguf"
                 java.io.File(dir,Multi8Native.FRONT).isFile -> "Enkoder i dekoder GGUF Vulkan"
                 else -> "Dekoder GGUF aktywny. Dodaj front.gguf dla pełnej syntezy GGUF"
@@ -82,6 +84,9 @@ internal fun SimpleMulti8Reader(source: String) {
         if (status.isNotBlank()) Text(status)
         if (task != null) TextButton(onClick={task?.cancel()}) { Text("Przerwij") }
         if (!ready) {
+            OutlinedButton(enabled=!busy,onClick={importGguf.launch(arrayOf("*/*"))}) {
+                Text("Importuj kolejno front.gguf, multi8-decoder.gguf i voice.onnx.json")
+            }
             Button(enabled=!busy,onClick={ runTask {
                 Multi8.install(c) { status="Pobieranie Multi8 • $it%" }
                 ready=Multi8.installed(c)
@@ -165,7 +170,7 @@ internal fun SimpleMulti8Reader(source: String) {
             OutlinedButton(enabled=editable,onClick={importGguf.launch(arrayOf("*/*"))}) {
                 Text("Importuj front.gguf lub multi8-decoder.gguf")
             }
-            TextButton(enabled=editable,onClick={
+            TextButton(enabled=editable && Multi8.onnxInstalled(c),onClick={
                 p.edit().putBoolean("nativeGGUF",false).apply()
                 status="Włączono ONNX"
             }) { Text("Używaj ONNX") }
