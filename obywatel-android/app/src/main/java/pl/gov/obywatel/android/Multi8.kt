@@ -46,7 +46,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val (name, rows) = Multi8Table.read(file)
                     val data = java.nio.ByteBuffer.allocateDirect(rows.size * 4)
                         .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
-                    data.put(multi8Mix(rows, sid, weights))
+                    data.put(native?.withSpeaker(rows,sid,weights) ?: multi8Mix(rows, sid, weights))
                     data.rewind()
                     val tensor = OnnxTensor.createTensor(env, data, longArrayOf(8L, rows.size / 8L))
                     table = tensor

@@ -8,6 +8,14 @@ import android.net.Uri
 import kotlinx.coroutines.*
 
 internal class Multi8Native(private val file: File) : AutoCloseable {
+    private external fun speakerVector(table: FloatArray, mix: FloatArray): FloatArray?
+    fun withSpeaker(rows: FloatArray, sid: Int, weights: DoubleArray): FloatArray {
+        require(rows.size==4096 && sid in 0..7 && weights.size==8)
+        System.loadLibrary("obywatel_llama")
+        val embedding=checkNotNull(speakerVector(rows, FloatArray(8) { weights[it].toFloat() }))
+        check(embedding.size==512 && embedding.all { it.isFinite() })
+        return rows.copyOf().also { embedding.copyInto(it,sid*512) }
+    }
     private external fun openModel(path: String): Long
     private external fun renderModel(handle: Long, z: FloatArray, voice: FloatArray): FloatArray?
     private external fun releaseModel(handle: Long)

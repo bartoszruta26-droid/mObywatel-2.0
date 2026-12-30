@@ -215,6 +215,21 @@ struct VoiceDecoder {
     ~VoiceDecoder(){ if(file) gguf_free(file); if(ctx) ggml_free(ctx); }
 };
 #define JNI_FN(name) Java_pl_gov_obywatel_android_Multi8Native_##name
+// Weighted speaker lookup: W[channels,8] x mixture[8,1] -> embedding.
+extern "C" JNIEXPORT jfloatArray JNICALL JNI_FN(speakerVector)(JNIEnv *e,jobject,jfloatArray table,jfloatArray mix){
+    try{
+        const int count=e->GetArrayLength(table);
+        check(count==8*512 && e->GetArrayLength(mix)==8);
+        vector<float> rows(count), weights(8), result(512);
+        e->GetFloatArrayRegion(table,0,count,rows.data());
+        e->GetFloatArrayRegion(mix,0,8,weights.data());
+        if(e->ExceptionCheck()) return nullptr;
+        product(true,512,1,8,rows.data(),weights.data(),result.data());
+        auto out=e->NewFloatArray(512);
+        if(out) e->SetFloatArrayRegion(out,0,512,result.data());
+        return out;
+    } catch(...){ return nullptr; }
+}
 extern "C" JNIEXPORT jlong JNICALL JNI_FN(openModel)(JNIEnv *e,jobject,jstring path){
     try{
         auto d=make_unique<VoiceDecoder>();
