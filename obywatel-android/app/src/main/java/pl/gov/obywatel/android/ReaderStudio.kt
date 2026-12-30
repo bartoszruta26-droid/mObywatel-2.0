@@ -376,7 +376,8 @@ internal object ReaderScript {
     private object LocaleHolder { val polish = java.util.Locale.forLanguageTag("pl") }
 }
 
-internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: String, outputRate: Int = 24000, forceRate: Boolean = false, outputBits: Int = 16, tone: Pair<DoubleArray,Int>? = null) = withContext(Dispatchers.IO) {
+internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: String, outputRate: Int = 24000, forceRate: Boolean = false, outputBits: Int = 16, tone: Pair<DoubleArray,Int>? = null,
+    onTiming: ((Long, Long) -> Unit)? = null) = withContext(Dispatchers.IO) {
     val filters = mutableListOf<String>()
     if (tone != null) filters.addAll(PiperTone.filters(file,tone))
     if (part.contains('\uE002')) filters.add("volume=1.25")
@@ -410,15 +411,40 @@ internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: St
     if (filters.isNotEmpty() || style.mastering.limiter || (forceRate && (ReaderWave.read(file).rate != outputRate || ReaderWave.read(file).bits != outputBits))) {
         val out = File(file.path + ".fx.wav")
         try {
-            val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-i",file.path,
-                "-af",(filters + (if(style.soxrEnabled) readerMasteringRateFilter(outputRate,style.soxrBits) else "aresample=$outputRate") +
-                    (if (style.mastering.limiter) listOf(READER_PEAK_LIMIT) else emptyList())).joinToString(","),
-                "-ac","1","-c:a",if (outputBits == 24) "pcm_s24le" else "pcm_s16le",out.path))
-            check(ReturnCode.isSuccess(result.returnCode) && out.length() > 44 && out.renameTo(file)) {
-                "Błąd filtrów lektora. Wyłącz filtr neuronowy i ponów próbę."
+            val rateFilter = if (style.soxrEnabled) readerMasteringRateFilter(outputRate,style.soxrBits) else "aresample=$outputRate"
+            val limiter = if (style.mastering.limiter) listOf(READER_PEAK_LIMIT) else emptyList()
+            val codec = if (outputBits == 24) "pcm_s24le" else "pcm_s16le"
+            fun process(input: File, target: File, chain: List<String>, format: String): Long {
+                val start = android.os.SystemClock.elapsedRealtime()
+                val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-i",input.path,
+                    "-af",chain.joinToString(","),"-ac","1","-c:a",format,target.path))
+                check(ReturnCode.isSuccess(result.returnCode) && target.length() > 44) {
+                    "Błąd filtrów lektora. Wyłącz filtr neuronowy i ponów próbę."
+                }
+                return android.os.SystemClock.elapsedRealtime()-start
             }
+            if (onTiming == null) {
+                process(file,out,filters + rateFilter + limiter,codec)
+            } else {
+                // Sample only the first block. Keep float precision between timed passes.
+                val fx = File(file.path + ".timing.wav")
+                val converted = File(file.path + ".rate.wav")
+                try {
+                    var effects = if (filters.isEmpty()) 0L else process(file,fx,filters,"pcm_f32le")
+                    val resample = process(if (filters.isEmpty()) file else fx,
+                        if (limiter.isEmpty()) out else converted, listOf(rateFilter),
+                        if (limiter.isEmpty()) codec else "pcm_f32le")
+                    if (limiter.isNotEmpty()) effects += process(converted,out,limiter,codec)
+                    onTiming(effects,resample)
+                } finally {
+                    fx.delete()
+                    converted.delete()
+                }
+            }
+            check(out.renameTo(file)) { "Nie udało się zapisać dźwięku" }
         } finally { out.delete() }
-    }
+    } else onTiming?.invoke(0L,0L)
+    Unit
 }
 
 internal fun readerGap(style: ReaderStyle, part: String): Int {

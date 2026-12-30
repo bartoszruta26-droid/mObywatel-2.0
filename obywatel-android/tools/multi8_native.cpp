@@ -31,6 +31,88 @@ struct Signal {
         x.resize(size_t(c)*t);
     }
 };
+#include <thread>
+#include <mutex>
+#include <condition_variable>
+#include <atomic>
+#include <functional>
+#ifdef __aarch64__
+#include <arm_neon.h>
+#endif
+
+// One caller and at most six persistent helpers. Each row has a single writer.
+class Multi8Rows {
+    mutex gate, dispatch;
+    condition_variable wake, done;
+    vector<thread> helpers;
+    function<void(int)> work;
+    atomic<int> next{0};
+    int rows=0, pending=0;
+    unsigned generation=0;
+    bool stop=false;
+    void consume(){
+        for(int i;(i=next.fetch_add(1,memory_order_relaxed))<rows;) work(i);
+    }
+    void worker(){
+        unsigned seen=0;
+        unique_lock<mutex> lock(gate);
+        for(;;){
+            wake.wait(lock,[&]{return stop || generation!=seen;});
+            if(stop) return;
+            seen=generation;
+            lock.unlock();
+            consume();
+            lock.lock();
+            if(--pending==0) done.notify_one();
+        }
+    }
+public:
+    Multi8Rows(){
+        helpers.reserve(6);
+        for(unsigned i=1;i<min(7u,thread::hardware_concurrency());++i){
+            try { helpers.emplace_back([this]{worker();}); }
+            catch(const system_error&){ break; }
+        }
+    }
+    ~Multi8Rows(){
+        { lock_guard<mutex> lock(gate); stop=true; }
+        wake.notify_all();
+        for(auto &t:helpers) t.join();
+    }
+    void run(int count,function<void(int)> fn){
+        lock_guard<mutex> serial(dispatch);
+        unique_lock<mutex> lock(gate);
+        rows=count; next=0; work=move(fn);
+        pending=int(helpers.size()); ++generation;
+        lock.unlock();
+        wake.notify_all();
+        consume();
+        lock.lock();
+        done.wait(lock,[&]{return pending==0;});
+        work=nullptr;
+    }
+};
+
+static void cpuProduct(bool trans,int m,int n,int k,const float *a,const float *b,float *dst){
+    auto rowProduct=[=](int i){
+        float *out=dst+size_t(i)*n;
+        for(int q=0;q<k;q++){
+            float coeff=trans?a[q*m+i]:a[i*k+q];
+            const float *row=b+size_t(q)*n;
+            int j=0;
+#ifdef __aarch64__
+            for(;j+4<=n;j+=4)
+                vst1q_f32(out+j,vfmaq_n_f32(vld1q_f32(out+j),vld1q_f32(row+j),coeff));
+#endif
+            for(;j<n;j++) out[j]+=coeff*row[j];
+        }
+    };
+    if(m>=8 && size_t(m)*k*n>=524288){
+        static Multi8Rows pool;
+        pool.run(m,rowProduct);
+    }else for(int i=0;i<m;i++) rowProduct(i);
+}
+
 // A[M,K] (or its transpose) times B[K,N]. Reference path prioritizes parity.
 #ifdef MULTI8_VK
 struct Weight {
@@ -39,18 +121,29 @@ struct Weight {
     ggml_backend_buffer_t buffer=nullptr;
     ~Weight(){ if(buffer) ggml_backend_buffer_free(buffer); if(ctx) ggml_free(ctx); }
 };
-using Weights=map<const float*,unique_ptr<Weight>>;
+struct VkWork {
+    ggml_context *ctx=nullptr;
+    ggml_tensor *right=nullptr, *result=nullptr;
+    ggml_cgraph *graph=nullptr;
+    ggml_backend_buffer_t buffer=nullptr;
+    ~VkWork(){
+        if(buffer) ggml_backend_buffer_free(buffer);
+        if(ctx) ggml_free(ctx);
+    }
+};
+struct Weights {
+    map<const float*,unique_ptr<Weight>> layers;
+    // The graph borrows the layer tensor. Destroy graphs before their weights.
+    map<const float*,unique_ptr<VkWork>> plans;
+    size_t bytes=0;
+    vector<float> staging;
+};
 static thread_local Weights *resident=nullptr;
 #endif
 static thread_local bool multi8Cpu = false;
 static void product(bool trans,int m,int n,int k,const float *a,const float *b,float *dst,const float *key=nullptr){
-    if(multi8Cpu){
-        for(int i=0;i<m;i++) for(int q=0;q<k;q++){
-            float coeff=trans?a[q*m+i]:a[i*k+q];
-            const float *row=b+q*n;
-            float *out=dst+i*n;
-            for(int j=0;j<n;j++) out[j]+=coeff*row[j];
-        }
+    if(multi8Cpu || size_t(m)*n*k<=65536){
+        cpuProduct(trans,m,n,k,a,b,dst);
         return;
     }
     if(!key) key=a;
@@ -84,13 +177,10 @@ static void product(bool trans,int m,int n,int k,const float *a,const float *b,f
     check(ggml_backend_vk_get_device_count()>0);
     static auto vk=ggml_backend_vk_init(0);
     check(vk);
-    auto *ctx=ggml_init({2*1024*1024,nullptr,true});
-    check(ctx);
-    unique_ptr<ggml_context,decltype(&ggml_free)> scratch(ctx,ggml_free);
     Weight local;
     Weight *slot=&local;
     if(resident){
-        auto &item=(*resident)[key];
+        auto &item=resident->layers[key];
         if(!item) item=make_unique<Weight>();
         slot=item.get();
     }
@@ -104,20 +194,47 @@ static void product(bool trans,int m,int n,int k,const float *a,const float *b,f
     }
     auto *left=slot->tensor;
     check(left->ne[0]==k && left->ne[1]==m);
-    auto *right=ggml_new_tensor_2d(ctx,GGML_TYPE_F32,k,n);
-    auto *result=ggml_mul_mat(ctx,left,right);
+    unique_ptr<VkWork> fresh;
+    VkWork *plan=nullptr;
+    if(resident){
+        auto it=resident->plans.find(key);
+        if(it!=resident->plans.end()){
+            if(it->second->right->ne[1]==n) plan=it->second.get();
+            else{
+                resident->bytes-=ggml_backend_buffer_get_size(it->second->buffer);
+                resident->plans.erase(it);
+            }
+        }
+    }
+    if(!plan){
+        fresh=make_unique<VkWork>();
+        plan=fresh.get();
+        auto *ctx=plan->ctx=ggml_init({2*1024*1024,nullptr,true});
+        check(ctx);
+        plan->right=ggml_new_tensor_2d(ctx,GGML_TYPE_F32,k,n);
+        auto *op=plan->result=ggml_mul_mat(ctx,left,plan->right);
 #if defined(MULTI8_JNI) || defined(MULTI8_FRONT)
-    check(ggml_prec_set_acc(result,GGML_PREC_F32));
+        check(ggml_prec_set_acc(op,GGML_PREC_F32));
 #else
-    ggml_mul_mat_set_prec(result,GGML_PREC_F32);
+        ggml_mul_mat_set_prec(op,GGML_PREC_F32);
 #endif
-    check(ggml_backend_supports_op(vk,result));
-    auto *graph=ggml_new_graph(ctx);
-    ggml_build_forward_expand(graph,result);
-    auto buf=ggml_backend_alloc_ctx_tensors(ctx,vk);
-    check(buf);
-    vector<float> tmp(max({k*m,k*n,m*n}));
-    if(trans){
+        check(ggml_backend_supports_op(vk,op));
+        plan->graph=ggml_new_graph(ctx);
+        ggml_build_forward_expand(plan->graph,op);
+        plan->buffer=ggml_backend_alloc_ctx_tensors(ctx,vk);
+        check(plan->buffer);
+    }
+    auto *right=plan->right;
+    auto *result=plan->result;
+    auto *graph=plan->graph;
+    vector<float> transient;
+    auto &tmp=resident?resident->staging:transient;
+    bool pack=trans && upload;
+#ifdef CHECK_PRODUCTS
+    pack=trans;
+#endif
+    tmp.resize(max({pack?k*m:0,k*n,m*n}));
+    if(pack){
         for(int i=0;i<m;i++) for(int j=0;j<k;j++) tmp[i*k+j]=a[j*m+i];
         a=tmp.data();
     }
@@ -139,7 +256,13 @@ static void product(bool trans,int m,int n,int k,const float *a,const float *b,f
     }
     if(diff>1e-8*norm) cerr<<"matrix mismatch "<<m<<" "<<n<<" "<<k<<" "<<sqrt(diff/norm)<<endl;
 #endif
-    ggml_backend_buffer_free(buf);
+    if(resident && fresh && resident->plans.size()<8){
+        const auto bytes=ggml_backend_buffer_get_size(plan->buffer);
+        if(resident->bytes+bytes<=24u*1024*1024){
+            resident->plans.emplace(key,move(fresh));
+            resident->bytes+=bytes;
+        }
+    }
 
 #else
     cblas_sgemm(CblasRowMajor,trans?CblasTrans:CblasNoTrans,CblasNoTrans,m,n,k,

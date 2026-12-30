@@ -126,6 +126,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 var flacMode = folder == null && job.highQuality && fixed.soxrEnabled &&
                     (if(fixed.stockSid!=null) getSharedPreferences(STOCK,0).getBoolean("flacMonitor",false)
                     else getSharedPreferences("reader_voice",0).getBoolean("flacPlayback",true))
+                val firstTiming = java.util.concurrent.atomic.AtomicReference<String>("")
                 suspend fun prepareOne(i: Int, release: () -> Unit): Triple<File, Long, Long> = withContext(Dispatchers.Default) {
                     val started = android.os.SystemClock.elapsedRealtime()
                     var rawMs = 0L
@@ -150,7 +151,12 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         try {
                             shapeVoice(file, selected.copy(rate = 1f), part,
                                 outputRate = if (hq) fixed.soxrRate else Multi8.RATE,
-                                forceRate = hq, outputBits = if (folder != null || flacMode) 24 else 16)
+                                forceRate = hq, outputBits = if (folder != null || flacMode) 24 else 16,
+                                onTiming = if (i != start || folder != null) null else { effects, resample ->
+                                    val report = "synteza $rawMs ms • efekty $effects ms • resampling $resample ms"
+                                    firstTiming.set(report)
+                                    android.util.Log.i("Multi8Timing",report)
+                                })
                         } catch (e: CancellationException) { throw e }
                         catch (e: LinkageError) {
                             if (folder != null || flacMode || !file.isFile || file.length() <= 44) throw e
@@ -179,6 +185,8 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                                         file
                                     }) { i ->
                                     before(i, parts.size, ReaderScene.language(parts[i], lang))
+                                    if (i == start && firstTiming.get().isNotEmpty())
+                                        ReaderControl.quality.value += " • " + firstTiming.get()
                                     announced = true
                                 }
                             } finally { queue.cancel() }
@@ -242,7 +250,9 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                                 else -> "Piper • ${info.rate / 1000.0} kHz"
                             }) + String.format(Locale.forLanguageTag("pl-PL"), " • RTF z efektami %.2f",
                                 elapsedMs / (1000.0 * info.seconds)) +
-                                " • synteza $rawMs ms • efekty ${elapsedMs-rawMs} ms • niedobory PCM: ${stream.underruns}"
+                                " • " + (if (i == start && firstTiming.get().isNotEmpty()) firstTiming.get()
+                                    else "synteza $rawMs ms • obróbka ${elapsedMs-rawMs} ms") +
+                                " • niedobory PCM: ${stream.underruns}"
                         }
                         current.delete()
                     }
