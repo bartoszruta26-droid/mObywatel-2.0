@@ -135,3 +135,13 @@ internal object Multi8Table {
         checkNotNull(found) { "Brak zgodnej tablicy mówców Multi8" }
     }
 }
+
+internal fun multi8Profile(raw: String?): DoubleArray? {
+    if (raw == null || raw.length > 256) return null
+    val values = raw.split(',')
+    if (values.size != 8) return null
+    val weights = DoubleArray(8) { values[it].toDoubleOrNull() ?: return null }
+    if (weights.any { it !in 0.0..1.0 }) return null
+    val total = weights.sum()
+    return if (total > 0) DoubleArray(8) { weights[it] / total } else null
+}

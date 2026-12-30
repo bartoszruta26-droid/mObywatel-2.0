@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+# SPDX-License-Identifier: CC0-1.0
+name: Multi8 JNI
+on:
+  push:
+    branches: [piper/jni-multi8-0d46a45]
+permissions:
+  contents: read
+jobs:
+  profiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0
+      - run: |
+          sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+          cd obywatel-android
+          gradle --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5g :app:testDebugUnitTest --tests '*Multi8*' --tests '*Ssml*' --tests '*Flac*' --tests '*Equalizer*' --no-daemon
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          curl -fsSL https://github.com/ggml-org/llama.cpp/archive/1579b02545274244eb159d204218d8dfab37baf0.tar.gz -o llama.tar.gz
+          mkdir llama
+          tar -xf llama.tar.gz --strip-components=1 -C llama
+          g++ -std=c++17 -DMULTI8_JNI -DMULTI8_VK -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -Illama/ggml/include -Illama/vendor -fsyntax-only obywatel-android/tools/multi8_native.cpp
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng spirv-headers libvulkan-dev mesa-vulkan-drivers glslc libopenblas-dev nlohmann-json3-dev
+          pip install numpy==1.26.4 onnx==1.18.0 onnxruntime==1.23.2 gguf==0.17.1
+      - run: |
+          url="https://huggingface.co/fox3000foxy/piper-voices-collection/resolve/81171151d112ec74568eaa21f4dcefa4cd69aad2/drewThomasson--Pipertts/content_piper_src_python_multi8plen147.onnx.onnx"
+          curl -fsSL --retry 3 "$url" -o voice.onnx
+          curl -fsSL --retry 3 "$url.json" -o voice.onnx.json
+          cmake -DGGML_VULKAN=ON -S llama -B build -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF
+          cmake --build build --target ggml-vulkan -j 3
+          lib=$(dirname "$(find build -name 'libggml-base.so' | head -1)")
+          g++ -O3 -shared -fPIC -std=c++17 -DMULTI8_JNI -DMULTI8_VK -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -Illama/ggml/include -Illama/vendor obywatel-android/tools/multi8_native.cpp -L"$lib" -Wl,-rpath,"$lib" -lggml-vulkan -lggml-base -o libtest.so
+          python obywatel-android/tools/multi8_gguf.py
+          PYTHONPATH=obywatel-android/tools python - <<'PY'
+          from multi8_calibrate import *
+          import onnxruntime as ort
+          import onnx
+          from collections import Counter
+          root = Path(".")
+          split(Path("voice.onnx"), root)
+          print("Front ops", Counter(n.op_type for n in onnx.load("front.onnx").graph.node))
+          enc = ort.InferenceSession("front.onnx")
+          dec = ort.InferenceSession("decoder.onnx")
+          for i in range(2):
+              capture(enc, encode(TEXTS[i], json.loads(Path("voice.onnx.json").read_text())["phoneme_id_map"]), i, 16, Path("data.npz"))
+              from multi8_qdq import Z,VOICE,sample
+              pair = sample("data.npz",16)
+              Path(f"ref{i}").write_bytes(pair[Z].tobytes()+pair[VOICE].tobytes()+dec.run(None,pair)[0].tobytes())
+          PY
+          javac -d . obywatel-android/tools/Multi8Native.java
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP"
+          export GGML_VK_VISIBLE_DEVICES=0 GGML_VK_DISABLE_F16=1 GGML_VK_DISABLE_COOPMAT=1 GGML_VK_DISABLE_COOPMAT2=1
+          java pl.gov.obywatel.android.Multi8Native

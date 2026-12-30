@@ -35,7 +35,8 @@ internal fun SimpleMulti8Reader(source: String) {
     var task by remember { mutableStateOf<Job?>(null) }
     var format by remember { mutableStateOf(AudioExport.FLAC) }
     var pending by remember { mutableStateOf<Pair<ReadingJob,AudioExport>?>(null) }
-    val busy = task != null || pending != null
+    var book by remember { mutableStateOf<ReadingJob?>(null) }
+    val busy = task != null || pending != null || book != null
     val playing = ReaderControl.status.value.isNotBlank()
     fun update(next: ReaderStyle) {
         style = next
@@ -54,6 +55,36 @@ internal fun SimpleMulti8Reader(source: String) {
         }
         task?.start()
     }
+    val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if(uri!=null) runTask {
+            val imported=ReaderBooks.read(c,uri)
+            text=imported
+            "Wczytano ${imported.length} znaków"
+        }
+    }
+    val audiobook = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val snapshot=book
+        book=null
+        if(uri!=null && snapshot!=null) runTask {
+            ReaderBooks.audiobook(c,uri,snapshot) { status=it }
+            "Zapisano audiobook"
+        }
+    }
+    val importGguf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runTask {
+            Multi8Native.install(c,uri)
+            val dir=java.io.File(c.noBackupFilesDir,"multi8-pl-v1")
+            ready=Multi8.installed(c)
+            val decoder=java.io.File(dir,Multi8Native.NAME).isFile
+            p.edit().putBoolean("nativeGGUF",decoder).apply()
+            when {
+                !java.io.File(dir,Multi8Native.CONFIG).isFile -> "Dodaj konfigurację voice.onnx.json"
+                !decoder -> "Dodaj jeszcze multi8-decoder.gguf"
+                java.io.File(dir,Multi8Native.FRONT).isFile -> "Enkoder i dekoder GGUF Vulkan"
+                else -> "Dekoder GGUF aktywny. Dodaj front.gguf dla pełnej syntezy GGUF"
+            }
+        }
+    }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) { uri ->
         val snapshot = pending
         pending = null
@@ -69,6 +100,9 @@ internal fun SimpleMulti8Reader(source: String) {
         if (status.isNotBlank()) Text(status)
         if (task != null) TextButton(onClick={task?.cancel()}) { Text("Przerwij") }
         if (!ready) {
+            OutlinedButton(enabled=!busy,onClick={importGguf.launch(arrayOf("*/*"))}) {
+                Text("Importuj kolejno front.gguf, multi8-decoder.gguf i voice.onnx.json")
+            }
             Button(enabled=!busy,onClick={ runTask {
                 Multi8.install(c) { status="Pobieranie Multi8 • $it%" }
                 ready=Multi8.installed(c)
@@ -76,13 +110,49 @@ internal fun SimpleMulti8Reader(source: String) {
             } }) { Text("Pobierz Multi8 • 128 MB") }
             return@Column
         }
+        OutlinedButton(enabled=!busy && !playing,onClick={ document.launch(arrayOf("*/*")) }) {
+            Text("Otwórz książkę lub dokument")
+        }
+        Text("PDF • TXT • MD • DOC • DOCX • RTF • EPUB",style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(text,{ text=it },modifier=Modifier.fillMaxWidth(),maxLines=6,
             label={Text("Tekst do czytania")})
         if (text!=source) TextButton(onClick={text=source}) { Text("Przywróć tekst z aplikacji") }
         ReaderChoice("Głos",style.stockSid.toString(),(0..7).associate { "$it" to "Multi8 #$it" }) {
             update(style.asStock(it.toInt()))
         }
-        AndroidVoiceSwitch(style.stockSid ?: 0) { status=it }
+        val sid = style.stockSid ?: 0
+        val editable = !busy && !playing
+        ReaderDetails("Własna barwa • profil #$sid") {
+            var mix by remember(sid) { mutableStateOf(multi8Profile(p.getString("mix-$sid",null))
+                ?: DoubleArray(8) { if (it==sid) 1.0 else 0.0 }) }
+            Text("Ustaw proporcje głosów. Przy zapisie ich suma zostanie przeliczona do 100%.")
+            for (i in 0..7) {
+                Text("Głos #$i • ${(mix[i]*100).toInt()}")
+                Slider(value=mix[i].toFloat(),enabled=editable,onValueChange={ v ->
+                    mix=mix.copyOf().also { it[i]=v.toDouble() }
+                })
+            }
+            Button(enabled=editable && mix.sum()>0,onClick={
+                val weights = checkNotNull(multi8Profile(mix.joinToString(",")))
+                p.edit().putString("mix-$sid",weights.joinToString(",")).apply()
+                mix=weights
+                status="Zapisano profil #$sid"
+            }) { Text("Zapisz proporcje") }
+            TextButton(enabled=editable,onClick={
+                p.edit().remove("mix-$sid").apply()
+                mix=DoubleArray(8) { if (it==sid) 1.0 else 0.0 }
+                status="Przywrócono głos #$sid"
+            }) { Text("Przywróć oryginał") }
+            OutlinedButton(enabled=editable,onClick={ runTask {
+                val slot=c.readerStyle().slot
+                var fitted: DoubleArray? = null
+                val result=LocalPolishVoice.fitMulti8Profile(c,slot,
+                    { msg -> scope.launch { status=msg } }, { fitted=it })
+                mix=checkNotNull(fitted)
+                result.second + " Sprawdź proporcje i zapisz profil #$sid."
+            } }) { Text("Dopasuj do nagrań aktywnego profilu lektora") }
+        }
+        ReaderDetails("Głos systemowy Androida") { AndroidVoiceSwitch(style.stockSid ?: 0) { status=it } }
         fun command(action: String) {
             status=""
             runCatching { ReaderControl.send(c,action,if (action=="play") request() else null) }
@@ -102,26 +172,47 @@ internal fun SimpleMulti8Reader(source: String) {
             Text(ReaderControl.quality.value)
             Text("Zmiany obejmą fragmenty, które nie zostały jeszcze przygotowane.")
         }
-        Row {
-            Switch(checked=hq,enabled=!busy && !playing,onCheckedChange={
-                hq=it
-                p.edit().putBoolean("hq",it).apply()
-            })
-            Text(" SoXR HQ • odczyt FLAC")
-        }
-        ReaderChoice("Czytanie",style.readMode,TtsReadingPlanner.modes) {
-            update(style.copy(readMode=it))
-        }
-        Multi8Live(style,hq,!busy,0)
         SimpleToneSliders(style,::update)
+        ReaderDetails("Jakość i SoXR • ${style.soxrRate} Hz") {
+            Text("Precyzja SoXR • ${style.soxrBits} bit")
+            Slider(value=style.soxrBits.toFloat(),valueRange=16f..28f,steps=11,enabled=editable,
+                onValueChange={update(style.copy(soxrBits=kotlin.math.round(it).toInt()))})
+            Text("Częstotliwość • ${style.soxrRate} Hz")
+            Slider(value=readerRates.indexOf(style.soxrRate).coerceAtLeast(0).toFloat(),
+                valueRange=0f..readerRates.lastIndex.toFloat(),steps=readerRates.size-2,enabled=editable,
+                onValueChange={update(style.copy(soxrRate=readerRates[kotlin.math.round(it).toInt()]))})
+            Row {
+                Switch(checked=hq,enabled=editable,onCheckedChange={
+                    hq=it
+                    p.edit().putBoolean("hq",it).apply()
+                })
+                Text(" Odsłuch FLAC z SoXR")
+            }
+            Text("WAV i FLAC zachowują wybraną częstotliwość. MP3, AAC i OGG używają 48 kHz.")
+        }
+        ReaderDetails("Czytanie i odsłuch") {
+            ReaderChoice("Czytanie",style.readMode,TtsReadingPlanner.modes) {
+                update(style.copy(readMode=it))
+            }
+            Multi8Live(style,hq,!busy,0)
+        }
         VoiceMasteringPanel(style.mastering,busy) { update(style.copy(mastering=it)) }
         TextButton(onClick={update(ReaderStyle(threads=style.threads).asStock(style.stockSid ?: 0))}) { Text("Przywróć neutralne brzmienie") }
-        ReaderDetails("Wydajność • ${Multi8.stockEngine(c) ?: "CPU"}") {
+        ReaderDetails("Wydajność • ${if (p.getBoolean("nativeGGUF",false)) "GGUF • eksperymentalny" else Multi8.stockEngine(c) ?: "CPU"}") {
+            OutlinedButton(enabled=editable,onClick={importGguf.launch(arrayOf("*/*"))}) {
+                Text("Importuj front.gguf lub multi8-decoder.gguf")
+            }
+            TextButton(enabled=editable && Multi8.onnxInstalled(c),onClick={
+                p.edit().putBoolean("nativeGGUF",false).apply()
+                status="Włączono ONNX"
+            }) { Text("Używaj ONNX") }
+            if (Multi8.onnxInstalled(c)) {
             Text("Przy wolnej pamięci lektor dzieli CPU na dwie grupy. Zmiana liczby wątków obowiązuje od następnego odczytu.")
             Text("Wątki CPU • ${style.threads}")
             Slider(value=style.threads.toFloat(), valueRange=1f..7f, steps=5, enabled=!busy && !playing,
                 onValueChange={update(style.copy(threads=kotlin.math.round(it).toInt().coerceIn(1,7)))})
             TextButton(enabled=!busy && !playing,onClick={
+                p.edit().putBoolean("nativeGGUF",false).apply()
                 Multi8.selectStockCpu(c)
                 status="Wybrano CPU • podział wątków zależy od pamięci"
             }) { Text("Użyj CPU i pracy w grupach") }
@@ -132,7 +223,7 @@ internal fun SimpleMulti8Reader(source: String) {
             OutlinedButton(enabled=!busy && !playing,onClick={runTask {
                 Multi8.stockBenchmark(c,style,extended=true) { status=it }
             }}) { Text("Pełny test akceleracji") }
-            Text("DEC_GPU, DEC_DSP i DEC_NNAPI testują osobny dekoder ze stałymi wymiarami. Pierwsza próba wymaga 200 MB wolnego miejsca. HTP jest pomijany.")
+            }
             Multi8.stockReport(c)?.let { report -> ReaderDetails("Wyniki i użyte operatory") { Text(report) } }
         }
         Text("Zapis pliku audio",style=MaterialTheme.typography.titleMedium)
@@ -143,7 +234,12 @@ internal fun SimpleMulti8Reader(source: String) {
             pending=request() to format
             runCatching { save.launch("Lektor.${format.name.lowercase()}") }
                 .onFailure { pending=null; status="Brak aplikacji zapisu" }
-        }) { Text("Zapisz $format") }
+        }) { Text("Zapisz plik • $format") }
+        OutlinedButton(enabled=editable && text.isNotBlank(),onClick={
+            book=request()
+            runCatching { audiobook.launch("Audiobook.zip") }
+                .onFailure { book=null; status="Brak aplikacji zapisu" }
+        }) { Text("Zapisz audiobook • rozdziały MP3 w ZIP") }
     }
 }
 
@@ -154,14 +250,16 @@ private fun SimpleToneSliders(s: ReaderStyle, change:(ReaderStyle)->Unit) {
         Slider(value=v.coerceIn(range),valueRange=range,onValueChange=set)
     }
     control("Tempo",s.rate,.5f..2f) { change(s.copy(rate=it)) }
-    control("Wysokość w półtonach",s.pitch,-4f..4f) { change(s.copy(pitch=it)) }
-    control("Ciepło",s.warmth,-4f..4f) { change(s.copy(warmth=it)) }
+    control("Ton (półtony)",s.pitch,-4f..4f) { change(s.copy(pitch=it)) }
+    control("Barwa • ciepło",s.warmth,-4f..4f) { change(s.copy(warmth=it)) }
     control("Głośność (dB)",s.gain.toFloat(),-18f..6f) { change(s.copy(gain=it.toInt())) }
+    ReaderDetails("Ekspresja, rytm i pauzy") {
     control("Ekspresja",s.emotion,.1f..1f) { change(s.copy(emotion=it)) }
     control("Zmienność barwy",s.piperNoise,0f..1.2f) { change(s.copy(piperNoise=it)) }
     control("Zmienność rytmu",s.piperRhythm,0f..1.2f) { change(s.copy(piperRhythm=it)) }
     control("Dodatkowa pauza (ms)",s.sentenceGap.toFloat(),0f..1000f) {
         change(s.copy(sentenceGap=it.toInt()))
+    }
     }
 }
 

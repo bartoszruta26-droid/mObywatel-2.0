@@ -121,7 +121,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         val fixed = TtsProsody.apply(this,job.style)
         val workers = Multi8Workers()
         try {
-            if (fixed.stockSid != null && folder == null) workers.open(this,fixed,parts.size-start)
+            if (fixed.stockSid != null && folder == null && Multi8.onnxInstalled(this) && !getSharedPreferences(STOCK,0).getBoolean("nativeGGUF",false) && !getSharedPreferences(STOCK,0).contains("mix-${fixed.stockSid}")) workers.open(this,fixed,parts.size-start)
             supervisorScope {
                 var flacMode = folder == null && job.highQuality &&
                     (fixed.stockSid != null || getSharedPreferences("reader_voice",0).getBoolean("flacPlayback",true))
@@ -144,7 +144,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         val hq = folder != null || job.highQuality
                         try {
                             shapeVoice(file, selected.copy(rate = 1f), part,
-                                outputRate = if (hq) 92000 else Multi8.RATE,
+                                outputRate = if (hq) fixed.soxrRate else Multi8.RATE,
                                 forceRate = hq, outputBits = if (folder != null || flacMode) 24 else 16)
                         } catch (e: CancellationException) { throw e }
                         catch (e: LinkageError) {
@@ -166,7 +166,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                             val ahead = if (workers.parallel) 3 else 1
                             try {
                                 playMulti8Flac(checkNotNull(scratch), flacBlocks(start,parts.size,job.style.bufferSec),
-                                    if (workers.parallel) "CPU ${(fixed.threads+1)/2} + ${fixed.threads/2}" else "1 sesja",
+                                    if (workers.parallel) "CPU ${(fixed.threads+1)/2} + ${fixed.threads/2}" else "1 sesja", fixed.soxrRate, fixed.soxrBits,
                                     { i ->
                                         queue.fill(i,parts.size,ahead)
                                         val file = queue.take(i).await().first
@@ -227,7 +227,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         stream.play(current,playback) {
                             before(i, parts.size, language)
                             ReaderControl.quality.value = (when {
-                                info.rate == 92000 -> "SoXR HQ • 92 kHz / ${info.bits} bit"
+                                info.rate == fixed.soxrRate -> "SoXR • ${info.rate} Hz / ${info.bits} bit"
                                 job.highQuality -> "Piper • format źródłowy • SoXR/efekty niedostępne"
                                 else -> "Piper • ${info.rate / 1000.0} kHz"
                             }) + String.format(Locale.forLanguageTag("pl-PL"), " • RTF z efektami %.2f",
@@ -299,17 +299,17 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
     }
 }
 
-internal fun readerEncoding(format: AudioExport): Array<String> {
+internal fun readerEncoding(format: AudioExport, outputRate: Int = 92000, precision: Int? = null): Array<String> {
     val rate = when (format) {
         AudioExport.MP3, AudioExport.AAC, AudioExport.OGG -> 48000
-        else -> 92000
+        else -> outputRate
     }
     val extras = when (format) {
         AudioExport.FLAC -> arrayOf("-sample_fmt", "s32", "-bits_per_raw_sample", "24")
         AudioExport.MP3 -> arrayOf("-b:a", "320k")
         else -> emptyArray<String>()
     }
-    return arrayOf("-af", readerMasteringRateFilter(rate), "-ar", rate.toString(),
+    return arrayOf("-af", readerMasteringRateFilter(rate,precision ?: if(rate==92000) 20 else 28), "-ar", rate.toString(),
         "-c:a", format.codec, *extras)
 }
 
@@ -393,7 +393,7 @@ internal suspend fun Context.exportSpeech(job: ReadingJob, format: AudioExport, 
         withContext(Dispatchers.IO) {
             val manifest = File(dir, "parts.txt").apply { writeText(list.toString()) }
             val output = File(dir, "reader.${format.name.lowercase()}")
-            encodeReaderFiles(manifest,output,format)
+            encodeReaderFiles(manifest,output,format,job.style.soxrRate,job.style.soxrBits)
             ensureActive()
             checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { stream ->
                 output.inputStream().use { check(it.copyTo(stream) == output.length()) }

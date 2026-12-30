@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+# SPDX-License-Identifier: CC0-1.0
+name: Multi8 weights
+on:
+  push:
+    branches: [piper/weights-15d453e]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  weights:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng libvulkan-dev mesa-vulkan-drivers glslc libopenblas-dev nlohmann-json3-dev
+          pip install numpy==1.26.4 onnx==1.18.0 onnxruntime==1.23.2 gguf==0.17.1
+      - run: |
+          url="https://huggingface.co/fox3000foxy/piper-voices-collection/resolve/81171151d112ec74568eaa21f4dcefa4cd69aad2/drewThomasson--Pipertts/content_piper_src_python_multi8plen147.onnx.onnx"
+          curl -fsSL --retry 3 "$url" -o voice.onnx
+          curl -fsSL --retry 3 "$url.json" -o voice.onnx.json
+          git clone --quiet --depth 1 --branch b6500 https://github.com/ggml-org/llama.cpp.git llama
+          sed -i '/compiles.push_back(std::async/s/compiles.push_back(std::async(string_to_spv_func, \(.*\)));/string_to_spv_func(\1);/' llama/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
+          cmake -DGGML_VULKAN=ON -S llama -B build -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_CURL=OFF -DGGML_BUILD_TESTS=OFF -DGGML_BUILD_EXAMPLES=OFF -DGGML_NATIVE=OFF
+          cmake --build build --target ggml-vulkan -j 3
+          lib=$(dirname "$(find build -name 'libggml-base.so' | head -1)")
+          g++ -O3 -std=c++17 -Illama/ggml/include obywatel-android/tools/multi8_native.cpp -L"$lib" -Wl,-rpath,"$lib" -lggml-base -lopenblas -o native
+          g++ -O3 -DMULTI8_VK -DCHECK_PRODUCTS -std=c++17 -Illama/ggml/include obywatel-android/tools/multi8_native.cpp -L"$lib" -Wl,-rpath,"$lib" -lggml-vulkan -lopenblas -lggml-base -o native-vk
+          python obywatel-android/tools/multi8_gguf.py
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP"
+          export GGML_VK_VISIBLE_DEVICES=0 GGML_VK_DISABLE_F16=1 GGML_VK_DISABLE_COOPMAT=1 GGML_VK_DISABLE_COOPMAT2=1
+          MULTI8_NATIVE=./native MULTI8_VK=./native-vk python obywatel-android/tools/multi8_calibrate.py voice.onnx voice.onnx.json 128 out
+          sha256sum out/*.onnx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multi8-gguf-128
+          path: out/
+          if-no-files-found: error
+          retention-days: 7

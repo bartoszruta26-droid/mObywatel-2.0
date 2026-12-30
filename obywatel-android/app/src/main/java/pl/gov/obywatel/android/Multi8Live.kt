@@ -43,7 +43,7 @@ internal fun Multi8Live(style: ReaderStyle, studio: Boolean, allowed: Boolean, r
                     withContext(Dispatchers.IO) { writeVoiceWave(pcm,file,Multi8.RATE) }
                     val adjusted = TtsProsody.apply(context,style).copy(rate=1f)
                     context.shapeVoice(file,adjusted,phrase,
-                        outputRate=if (studio) MULTI8_HQ_RATE else Multi8.RATE,
+                        outputRate=if (studio) style.soxrRate else Multi8.RATE,
                         forceRate=studio,outputBits=16)
                     ensureActive()
                     StudioPlayback().playFile(file) { message = "Odsłuch • zapisany głos" }
