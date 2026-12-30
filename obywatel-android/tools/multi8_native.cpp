@@ -43,6 +43,17 @@ static void product(bool trans,int m,int n,int k,const float *a,const float *b,f
         }
         return;
     }
+    // Align final channel blocks and reduction tails without padding audio.
+    if(m<64 || k%64){
+        int rows=max(64,m), inner=(k+63)/64*64;
+        vector<float> lhs(rows*inner), rhs(inner*n), result(rows*n);
+        for(int i=0;i<m;i++) for(int j=0;j<k;j++)
+            lhs[i*inner+j]=trans?a[j*m+i]:a[i*k+j];
+        copy_n(b,k*n,rhs.data());
+        product(false,rows,n,inner,lhs.data(),rhs.data(),result.data());
+        for(int i=0;i<m*n;i++) dst[i]+=result[i];
+        return;
+    }
     check(ggml_backend_vk_get_device_count()>0);
     static auto vk=ggml_backend_vk_init(0);
     check(vk);
