@@ -6,6 +6,7 @@ import java.nio.file.*;
 
 public final class Multi8Native {
     private native float[] speakerVector(float[] rows,float[] weights);
+    private native float[] speakGraph(long handle,String path,int[] ids,int sid,float[] params,float[] mix);
     private native long openModel(String path);
     private native float[] renderModel(long handle, float[] z, float[] speaker);
     private native void releaseModel(long handle);
@@ -22,6 +23,18 @@ public final class Multi8Native {
         long h = d.openModel("out/multi8-decoder.gguf");
         if (h == 0) throw new AssertionError();
         try {
+            String[] parts=Files.readString(Path.of("case0")).split("]")[0].substring(2).split(", ");
+            int[] ids=java.util.Arrays.stream(parts).mapToInt(Integer::parseInt).toArray();
+            float[] output=d.speakGraph(h,"front.gguf",ids,0,new float[]{0,1,0},null);
+            FloatBuffer expected=ByteBuffer.wrap(Files.readAllBytes(Path.of("expected0"))).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
+            expected.position(expected.limit()-output.length);
+            double diff=0,power=0;
+            for(float x:output){double y=expected.get();diff+=(x-y)*(x-y);power+=y*y;}
+            System.out.println("Full GGUF JNI PCM "+Math.sqrt(diff/power));
+            if(!(diff<1e-4*power)) throw new AssertionError();
+            float[] blend=d.speakGraph(h,"front.gguf",ids,0,new float[]{0.3f,1,0.3f},new float[]{.5f,.5f,0,0,0,0,0,0});
+            if(blend.length==0) throw new AssertionError();
+            for(float x:blend) if(!Float.isFinite(x)) throw new AssertionError();
             for (int i : new int[]{0,1,0}) {
                 FloatBuffer data = ByteBuffer.wrap(Files.readAllBytes(Path.of("ref"+i)))
                     .order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();

@@ -21,13 +21,25 @@ internal class Multi8Native(private val file: File) : AutoCloseable {
     private external fun releaseModel(handle: Long)
     private var handle = 0L
 
-    @Synchronized fun render(z: FloatArray, voice: FloatArray): FloatArray {
+    private external fun speakGraph(handle: Long, path: String, ids: IntArray, sid: Int,
+        scales: FloatArray, mix: FloatArray?): FloatArray?
+    @Synchronized fun speak(ids: LongArray, sid: Int, scales: FloatArray, mix: DoubleArray?): FloatArray {
+        val front = File(file.parentFile,FRONT)
+        if(handle==0L) check(multi8VerifiedVariant(front)==FRONT_ID)
+        open()
+        return checkNotNull(speakGraph(handle,front.absolutePath,IntArray(ids.size){ids[it].toInt()},
+            sid,scales,mix?.let { w -> FloatArray(8){w[it].toFloat()} }))
+    }
+    private fun open() {
         if (handle == 0L) {
             check(multi8VerifiedVariant(file) == ID)
             System.loadLibrary("obywatel_llama")
             handle = openModel(file.absolutePath)
             check(handle != 0L) { "Nie udało się otworzyć GGUF" }
         }
+    }
+    @Synchronized fun render(z: FloatArray, voice: FloatArray): FloatArray {
+        open()
         return checkNotNull(renderModel(handle,z,voice)) { "Błąd GGML Vulkan" }
     }
     @Synchronized override fun close() {
@@ -37,6 +49,8 @@ internal class Multi8Native(private val file: File) : AutoCloseable {
 
     companion object {
         const val ID = "e01bcc1382ba6351d4a5ce686273c93fcabcf3d7b1e4c53f43a5899df613d442"
+        const val FRONT = "front.gguf"
+        const val FRONT_ID = "002aa5551d4fe4ff12921ab902e4180e6414b1b22ed44ec40f35dd2bd36908a5"
         const val NAME = "multi8-decoder.gguf"
         suspend fun install(c: Context, uri: Uri) = withContext(Dispatchers.IO) {
             val root = File(c.noBackupFilesDir,"multi8-pl-v1")
@@ -58,10 +72,11 @@ internal class Multi8Native(private val file: File) : AutoCloseable {
                         }
                     }
                 }
-                manifest.writeText(ID)
-                require(multi8VerifiedVariant(temp)==ID) { "Niezgodna wersja Multi8 GGUF" }
-                val dest = File(root,NAME)
-                File(dest.path+".sha256").writeText(ID)
+                manifest.writeText(if (temp.length()>64000000L) FRONT_ID else ID)
+                val id=multi8VerifiedVariant(temp)
+                require(id==ID || id==FRONT_ID) { "Niezgodny plik GGUF Multi8" }
+                val dest=File(root,if(id==ID) NAME else FRONT)
+                File(dest.path+".sha256").writeText(id)
                 check(temp.renameTo(dest))
             } finally { temp.delete(); manifest.delete() }
         }

@@ -18,9 +18,11 @@ import java.util.zip.ZipInputStream
 import kotlin.math.*
 
 internal class Multi8 private constructor(private val folder: File, sid: Int = 0, weights: DoubleArray? = null, threads: Int = 7, private val backend: String = "CPU", cache: File = folder, private val fixedLength: Int? = null) : AutoCloseable {
-    private val env = OrtEnvironment.getEnvironment()
+    private val env by lazy { OrtEnvironment.getEnvironment() }
+    private val fullGraph = backend=="DEC_VULKAN" && File(folder,Multi8Native.FRONT).isFile
+    private val mixture = weights?.copyOf()
     private val alphabet: Map<String, Long>
-    private val model: OrtSession
+    private val model: OrtSession?
 
     private val split = backend.startsWith("DEC_")
     private val workerCount = threads.coerceIn(1,7)
@@ -40,7 +42,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             json.getJSONObject("espeak").getString("voice") == "pl")
         alphabet = readAlphabet(json)
         val file = File(folder, "voice.onnx")
-        model = try {
+        model = if(fullGraph) null else try {
             OrtSession.SessionOptions().use { options ->
                 if (weights != null) {
                     val (name, rows) = Multi8Table.read(file)
@@ -107,8 +109,14 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
 
     fun speakNative(text: String, sid: Int, style: ReaderStyle, options: OrtSession.RunOptions? = null): FloatArray {
         require(sid in 0..7)
+        if(fullGraph) {
+            val pcm=checkNotNull(native).speak(Multi8Polish.ids(text,alphabet),sid,multi8Scales(style),mixture)
+            check(pcm.all { it.isFinite() } && pcm.hasReaderSignal())
+            providerReport="Multi8 GGUF • enkoder i dekoder GGML Vulkan"
+            return pcm
+        }
         return OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(sid.toLong())), longArrayOf(1)).use { speaker ->
-            synthesize(text, speaker, style, options).also { if (!split) verifyProvider(model) }
+            synthesize(text, speaker, style, options).also { if (!split) verifyProvider(checkNotNull(model)) }
         }
     }
 
@@ -119,7 +127,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         return OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(1,n)).use { input ->
             OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(n)), longArrayOf(1)).use { length ->
                 OnnxTensor.createTensor(env, FloatBuffer.wrap(multi8Scales(style)), longArrayOf(3)).use { scales ->
-                    model.run(mapOf("input" to input, "input_lengths" to length, "scales" to scales, "sid" to speaker), options).use {
+                    checkNotNull(model).run(mapOf("input" to input, "input_lengths" to length, "scales" to scales, "sid" to speaker), options).use {
                         if (split) return decode(it[0] as OnnxTensor,it[1] as OnnxTensor,options)
                         val buffer = (it[0] as OnnxTensor).floatBuffer
                         require(buffer.remaining() in 2..22050 * 90)
@@ -133,6 +141,10 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
     }
     internal suspend fun cancellableSpeech(text: String, sid: Int, style: ReaderStyle): FloatArray =
         suspendCancellableCoroutine { continuation ->
+            if(fullGraph) {
+                if(continuation.isActive) continuation.resumeWith(runCatching { speakNative(text,sid,style) })
+                return@suspendCancellableCoroutine
+            }
             val options = OrtSession.RunOptions()
             var closed = false
             continuation.invokeOnCancellation {
@@ -371,7 +383,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 decoderCache.clear()
                 decoder = null
                 sessions.forEach { runCatching { it.close() } }
-            } finally { model.close() }
+            } finally { model?.close() }
         }
         finally { try { table?.close() } finally { probe?.deleteRecursively() } }
     }
@@ -483,7 +495,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         }
                         (bindings?.getOrPut(-1-sid) { snapshot() } ?: snapshot()).blend
                     } else multi8Strength(sid, chosen.blend, style.piperBlend)
-                    val available = extendedMulti8Engines(backends()) + "DEC_VULKAN"
+                    val available = if(stock && settings.getBoolean("nativeGGUF",false)) listOf("DEC_VULKAN") else extendedMulti8Engines(backends())
                     val requested = if (stock && settings.getBoolean("nativeGGUF",false)) "DEC_VULKAN" else when (style.backend) {
                         "PIPER_AUTO" -> pref(c).getString(stockKey(),null)?.takeIf {
                             it in available

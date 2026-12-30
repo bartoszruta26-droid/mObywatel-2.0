@@ -57,8 +57,14 @@ internal fun SimpleMulti8Reader(source: String) {
     val importGguf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runTask {
             Multi8Native.install(c,uri)
-            p.edit().putBoolean("nativeGGUF",true).apply()
-            "Włączono dekoder GGUF Vulkan"
+            val dir=java.io.File(c.noBackupFilesDir,"multi8-pl-v1")
+            val decoder=java.io.File(dir,Multi8Native.NAME).isFile
+            p.edit().putBoolean("nativeGGUF",decoder).apply()
+            when {
+                !decoder -> "Dodaj jeszcze multi8-decoder.gguf"
+                java.io.File(dir,Multi8Native.FRONT).isFile -> "Enkoder i dekoder GGUF Vulkan"
+                else -> "Dekoder GGUF aktywny. Dodaj front.gguf dla pełnej syntezy GGUF"
+            }
         }
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) { uri ->
@@ -157,7 +163,7 @@ internal fun SimpleMulti8Reader(source: String) {
         TextButton(onClick={update(ReaderStyle(threads=style.threads).asStock(style.stockSid ?: 0))}) { Text("Przywróć neutralne brzmienie") }
         ReaderDetails("Wydajność • ${if (p.getBoolean("nativeGGUF",false)) "GGUF • eksperymentalny" else Multi8.stockEngine(c) ?: "CPU"}") {
             OutlinedButton(enabled=editable,onClick={importGguf.launch(arrayOf("*/*"))}) {
-                Text("Importuj multi8-decoder.gguf i włącz Vulkan")
+                Text("Importuj front.gguf lub multi8-decoder.gguf")
             }
             TextButton(enabled=editable,onClick={
                 p.edit().putBoolean("nativeGGUF",false).apply()

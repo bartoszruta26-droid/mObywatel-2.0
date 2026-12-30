@@ -213,6 +213,8 @@ static Signal decode(ggml_context *ctx,const J &graph,Signal z,Signal voice){
 struct VoiceDecoder {
     ggml_context *ctx=nullptr;
     gguf_context *file=nullptr;
+    unique_ptr<VoiceDecoder> encoder;
+    mt19937 rng{42};
     Weights weights;
     J graph;
     ~VoiceDecoder(){ if(file) gguf_free(file); if(ctx) ggml_free(ctx); }
@@ -246,6 +248,58 @@ extern "C" JNIEXPORT jlong JNICALL JNI_FN(openModel)(JNIEnv *e,jobject,jstring p
         d->graph=J::parse(gguf_get_val_str(d->file,id));
         return reinterpret_cast<jlong>(d.release());
     }catch(...){return 0;}
+}
+extern "C" JNIEXPORT jfloatArray JNICALL JNI_FN(speakGraph)(JNIEnv *e,jobject,jlong ptr,jstring path,
+    jintArray input,jint sid,jfloatArray scales,jfloatArray mix){
+    try{
+        auto d=reinterpret_cast<VoiceDecoder*>(ptr);
+        int n=e->GetArrayLength(input);
+        check(d && n>0 && n<=512 && sid>=0 && sid<8 && e->GetArrayLength(scales)==3);
+        if(!d->encoder){
+            auto enc=make_unique<VoiceDecoder>();
+            auto p=e->GetStringUTFChars(path,nullptr);
+            if(!p)return nullptr;
+            enc->file=gguf_init_from_file(p,{false,&enc->ctx});
+            e->ReleaseStringUTFChars(path,p);
+            check(enc->file && enc->ctx);
+            auto key=gguf_find_key(enc->file,"piper.front");
+            check(key>=0);
+            enc->graph=J::parse(gguf_get_val_str(enc->file,key));
+            d->encoder=move(enc);
+        }
+        auto &enc=*d->encoder;
+        vector<jint> ids(n);F params(3),embedding;
+        e->GetIntArrayRegion(input,0,n,ids.data());
+        e->GetFloatArrayRegion(scales,0,3,params.data());
+        if(e->ExceptionCheck())return nullptr;
+        if(mix){
+            check(e->GetArrayLength(mix)==8);
+            F w(8);
+            e->GetFloatArrayRegion(mix,0,8,w.data());
+            if(e->ExceptionCheck())return nullptr;
+            auto key=enc.graph.at("params").at("emb_g.weight")[0].get<string>();
+            auto table=ggml_get_tensor(enc.ctx,key.c_str());
+            check(table && ggml_nelements(table)==4096);
+            embedding.resize(512);
+            product(true,512,1,8,(float*)table->data,w.data(),embedding.data());
+        }
+        auto pair=front(enc.ctx,enc.graph,D(ids.begin(),ids.end()),sid,params,d->rng,embedding);
+        int frames=pair.first.d.back();
+        check(frames>0 && frames<=1024 && pair.first.size()==192*frames && pair.second.size()==512);
+        Signal z(192,frames),v(512,1);
+        z.x=move(pair.first.x);v.x=move(pair.second.x);
+        resident=&d->weights;
+        auto y=decode(d->ctx,d->graph,move(z),move(v));
+        resident=nullptr;
+        check(y.x.size()==size_t(frames)*256);
+        auto out=e->NewFloatArray(y.x.size());
+        if(out)e->SetFloatArrayRegion(out,0,y.x.size(),y.x.data());
+        return out;
+    }catch(const exception &ex){
+        resident=nullptr;
+        if(!e->ExceptionCheck())e->ThrowNew(e->FindClass("java/lang/IllegalStateException"),ex.what());
+        return nullptr;
+    }catch(...){resident=nullptr;return nullptr;}
 }
 extern "C" JNIEXPORT void JNICALL JNI_FN(releaseModel)(JNIEnv*,jobject,jlong ptr){
     delete reinterpret_cast<VoiceDecoder*>(ptr);
