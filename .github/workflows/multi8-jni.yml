@@ -18,3 +18,36 @@ jobs:
           mkdir llama
           tar -xf llama.tar.gz --strip-components=1 -C llama
           g++ -std=c++17 -DMULTI8_JNI -DMULTI8_VK -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -Illama/ggml/include -Illama/vendor -fsyntax-only obywatel-android/tools/multi8_native.cpp
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng libvulkan-dev mesa-vulkan-drivers glslc libopenblas-dev nlohmann-json3-dev
+          pip install numpy==1.26.4 onnx==1.18.0 onnxruntime==1.23.2 gguf==0.17.1
+      - run: |
+          url="https://huggingface.co/fox3000foxy/piper-voices-collection/resolve/81171151d112ec74568eaa21f4dcefa4cd69aad2/drewThomasson--Pipertts/content_piper_src_python_multi8plen147.onnx.onnx"
+          curl -fsSL --retry 3 "$url" -o voice.onnx
+          curl -fsSL --retry 3 "$url.json" -o voice.onnx.json
+          cmake -DGGML_VULKAN=ON -S llama -B build -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF
+          cmake --build build --target ggml-vulkan -j 3
+          lib=$(dirname "$(find build -name 'libggml-base.so' | head -1)")
+          g++ -O3 -shared -fPIC -std=c++17 -DMULTI8_JNI -DMULTI8_VK -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -Illama/ggml/include -Illama/vendor obywatel-android/tools/multi8_native.cpp -L"$lib" -Wl,-rpath,"$lib" -lggml-vulkan -lggml-base -o libtest.so
+          python obywatel-android/tools/multi8_gguf.py
+          PYTHONPATH=obywatel-android/tools python - <<'PY'
+          from multi8_calibrate import *
+          import onnxruntime as ort
+          import onnx
+          from collections import Counter
+          root = Path(".")
+          split(Path("voice.onnx"), root)
+          print("Front ops", Counter(n.op_type for n in onnx.load("front.onnx").graph.node))
+          enc = ort.InferenceSession("front.onnx")
+          dec = ort.InferenceSession("decoder.onnx")
+          for i in range(2):
+              capture(enc, encode(TEXTS[i], json.loads(Path("voice.onnx.json").read_text())["phoneme_id_map"]), i, 16, Path("data.npz"))
+              from multi8_qdq import Z,VOICE,sample
+              pair = sample("data.npz",16)
+              Path(f"ref{i}").write_bytes(pair[Z].tobytes()+pair[VOICE].tobytes()+dec.run(None,pair)[0].tobytes())
+          PY
+          javac -d . obywatel-android/tools/Multi8Native.java
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP"
+          export GGML_VK_VISIBLE_DEVICES=0 GGML_VK_DISABLE_F16=1 GGML_VK_DISABLE_COOPMAT=1 GGML_VK_DISABLE_COOPMAT2=1
+          java pl.gov.obywatel.android.Multi8Native
