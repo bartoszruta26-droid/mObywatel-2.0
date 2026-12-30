@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: CC0-1.0
+name: Multi8 weights
+on:
+  push:
+    branches: [piper/weights-15d453e]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  weights:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng
+          pip install numpy==1.26.4 onnx==1.18.0 onnxruntime==1.23.2 gguf==0.17.1
+      - run: |
+          url="https://huggingface.co/fox3000foxy/piper-voices-collection/resolve/81171151d112ec74568eaa21f4dcefa4cd69aad2/drewThomasson--Pipertts/content_piper_src_python_multi8plen147.onnx.onnx"
+          curl -fsSL --retry 3 "$url" -o voice.onnx
+          curl -fsSL --retry 3 "$url.json" -o voice.onnx.json
+          python obywatel-android/tools/multi8_calibrate.py voice.onnx voice.onnx.json 128 out
+          sha256sum out/*.onnx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multi8-128
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
