@@ -7,6 +7,7 @@ import java.nio.file.*;
 public final class Multi8Native {
     private native float[] speakerVector(float[] rows,float[] weights);
     private native float[] speakGraph(long handle,String path,int[] ids,int sid,float[] params,float[] mix);
+    private native void cpuMode(boolean cpu);
     private native long openModel(String path);
     private native float[] renderModel(long handle, float[] z, float[] speaker);
     private native void releaseModel(long handle);
@@ -32,6 +33,14 @@ public final class Multi8Native {
             for(float x:output){double y=expected.get();diff+=(x-y)*(x-y);power+=y*y;}
             System.out.println("Full GGUF JNI PCM "+Math.sqrt(diff/power));
             if(!(diff<1e-4*power)) throw new AssertionError();
+            d.cpuMode(true);
+            float[] cpu=d.speakGraph(h,"front.gguf",ids,0,new float[]{0,1,0},null);
+            if(cpu.length!=output.length) throw new AssertionError();
+            double cpuDiff=0;
+            for(int k=0;k<cpu.length;k++)cpuDiff+=Math.pow(cpu[k]-output[k],2);
+            System.out.println("CPU fallback relative error "+Math.sqrt(cpuDiff/power));
+            if(!(cpuDiff<1e-4*power)) throw new AssertionError();
+            d.cpuMode(false);
             float[] blend=d.speakGraph(h,"front.gguf",ids,0,new float[]{0.3f,1,0.3f},new float[]{.5f,.5f,0,0,0,0,0,0});
             if(blend.length==0) throw new AssertionError();
             for(float x:blend) if(!Float.isFinite(x)) throw new AssertionError();

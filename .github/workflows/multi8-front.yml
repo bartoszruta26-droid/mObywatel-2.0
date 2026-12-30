@@ -3,7 +3,7 @@
 name: Multi8 encoder
 on:
   push:
-    branches: [piper/encoder-ggml-fc33ab7]
+    branches: [piper/encoder-ggml-fc33ab7, android/multi8-worker-87c3e43]
 permissions:
   contents: read
 jobs:

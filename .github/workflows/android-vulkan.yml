@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: CC0-1.0
 name: Android Vulkan APK
 on:
+  pull_request:
+    paths:
+      - "obywatel-android/tools/multi8_native.cpp"
+      - "obywatel-android/app/src/main/java/pl/gov/obywatel/android/Multi8Worker.kt"
   workflow_dispatch:
   push:
     branches: [main]
