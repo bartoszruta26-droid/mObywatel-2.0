@@ -205,7 +205,18 @@ static pair<T,T> front(ggml_context *ctx,const J &graph,D ids,int sid,F scales,m
         }else if(op=="ReduceMax"){
             check(a.size());y=T(D{},*max_element(a.x.begin(),a.x.end()));
         }else if(op=="ReduceMean"||op=="ReduceSum"||op=="CumSum"||op=="Softmax"){
-            if(op=="ReduceSum"&&!b.size())y=T(D{},accumulate(a.x.begin(),a.x.end(),0.f));
+            if(op=="ReduceSum"&&b.size()>1){
+                D d=a.d,axes=b.ints();
+                for(int &j:axes)j=axis(j,r);
+                sort(axes.rbegin(),axes.rend());
+                for(int j:axes)d.erase(d.begin()+j);
+                y=T(d);
+                for(int i=0;i<a.size();i++){
+                    auto c=a.coords(i);
+                    for(int j:axes)c.erase(c.begin()+j);
+                    y.x.at(y.at(c))+=a.x[i];
+                }
+            }else if(op=="ReduceSum"&&!b.size())y=T(D{},accumulate(a.x.begin(),a.x.end(),0.f));
             else{
                 int j=(op=="ReduceMean"||op=="Softmax")?r-1:axis(b.x.at(0),r);
                 int tail=vol(a.d,j+1),n=a.d[j];
