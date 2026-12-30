@@ -103,6 +103,17 @@ def main():
                 print("Native relative error", n, error, flush=True)
                 if not np.isfinite(error) or error > 0.001:
                     raise ValueError("Native output mismatch")
+            if os.getenv("MULTI8_VK"):
+                # Small dynamic shape for the software Vulkan driver in CI.
+                pair[Z] = np.ascontiguousarray(pair[Z][:, :, :16])
+                raw.write_bytes(pair[Z].tobytes() + pair[VOICE].tobytes())
+                expected = ref.run(None, pair)[0].ravel()
+                pcm = subprocess.check_output([os.environ["MULTI8_VK"],
+                    args.out / "multi8-decoder.gguf", "16", raw])
+                error = np.linalg.norm(np.frombuffer(pcm, np.float32)-expected)/np.linalg.norm(expected)
+                print("Vulkan relative error", error, flush=True)
+                if not np.isfinite(error) or error > 0.001:
+                    raise ValueError("Vulkan output mismatch")
             del ref
         subprocess.run([sys.executable, Path(__file__).with_name("multi8_qdq.py"),
                         root / "decoder.onnx", str(args.frames), args.out,

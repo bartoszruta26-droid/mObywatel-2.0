@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: EUPL-1.2
 // Reference decoder for the pinned, trusted Multi8 GGUF only.
 #include <ggml.h>
+#ifdef MULTI8_VK
+#include <ggml-vulkan.h>
+#include <ggml-alloc.h>
+#include <ggml-backend.h>
+#endif
 #include <gguf.h>
 #include <cblas.h>
 #include <nlohmann/json.hpp>
@@ -22,6 +27,40 @@ struct Signal {
         x.resize(size_t(c)*t);
     }
 };
+// A[M,K] (or its transpose) times B[K,N]. Reference path prioritizes parity.
+static void product(bool trans,int m,int n,int k,const float *a,const float *b,float *dst){
+#ifdef MULTI8_VK
+    static auto vk=ggml_backend_vk_init(0);
+    check(vk);
+    auto *ctx=ggml_init({2*1024*1024,nullptr,true});
+    check(ctx);
+    auto *left=ggml_new_tensor_2d(ctx,GGML_TYPE_F32,k,m);
+    auto *right=ggml_new_tensor_2d(ctx,GGML_TYPE_F32,k,n);
+    auto *result=ggml_mul_mat(ctx,left,right);
+    ggml_mul_mat_set_prec(result,GGML_PREC_F32);
+    check(ggml_backend_supports_op(vk,result));
+    auto *graph=ggml_new_graph(ctx);
+    ggml_build_forward_expand(graph,result);
+    auto buf=ggml_backend_alloc_ctx_tensors(ctx,vk);
+    check(buf);
+    vector<float> tmp(max({k*m,k*n,m*n}));
+    if(trans){
+        for(int i=0;i<m;i++) for(int j=0;j<k;j++) tmp[i*k+j]=a[j*m+i];
+        a=tmp.data();
+    }
+    ggml_backend_tensor_set(left,a,0,ggml_nbytes(left));
+    for(int i=0;i<n;i++) for(int j=0;j<k;j++) tmp[i*k+j]=b[j*n+i];
+    ggml_backend_tensor_set(right,tmp.data(),0,ggml_nbytes(right));
+    check(ggml_backend_graph_compute(vk,graph)==GGML_STATUS_SUCCESS);
+    ggml_backend_tensor_get(result,tmp.data(),0,ggml_nbytes(result));
+    for(int i=0;i<m;i++) for(int j=0;j<n;j++) dst[i*n+j]+=tmp[j*m+i];
+    ggml_backend_buffer_free(buf);
+    ggml_free(ctx);
+#else
+    cblas_sgemm(CblasRowMajor,trans?CblasTrans:CblasNoTrans,CblasNoTrans,m,n,k,
+                1,a,trans?m:k,b,n,1,dst,n);
+#endif
+}
 static Signal conv(const Signal &a,ggml_tensor *w,ggml_tensor *bias,const J &attrs,bool up){
     check(w && w->type==GGML_TYPE_F32 && attrs.at("group")==1);
     int k=w->ne[0], in=a.c, out=w->ne[up?1:2];
@@ -36,8 +75,7 @@ static Signal conv(const Signal &a,ggml_tensor *w,ggml_tensor *bias,const J &att
     const float *weights=(float*)w->data;
     if(up){
         vector<float> col(out*k*a.t);
-        cblas_sgemm(CblasRowMajor,CblasTrans,CblasNoTrans,out*k,a.t,in,1,
-            weights,out*k,a.x.data(),a.t,0,col.data(),a.t);
+        product(true,out*k,a.t,in,weights,a.x.data(),col.data());
         for(int o=0;o<out;o++) for(int j=0;j<k;j++) for(int i=0;i<a.t;i++){
             int pos=i*s-p+j*d;
             if(pos>=0 && pos<t) y.x[o*t+pos]+=col[(o*k+j)*a.t+i];
@@ -48,8 +86,7 @@ static Signal conv(const Signal &a,ggml_tensor *w,ggml_tensor *bias,const J &att
             int pos=i*s-p+(m%k)*d;
             if(pos>=0 && pos<a.t) col[m*t+i]=a.x[(m/k)*a.t+pos];
         }
-        cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasNoTrans,out,t,in*k,1,
-            weights,in*k,col.data(),t,1,y.x.data(),t);
+        product(false,out,t,in*k,weights,col.data(),y.x.data());
     }
     return y;
 }

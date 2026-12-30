@@ -19,19 +19,20 @@ jobs:
           python-version: '3.11'
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y espeak-ng libopenblas-dev nlohmann-json3-dev
+          sudo apt-get install -y espeak-ng libvulkan-dev mesa-vulkan-drivers glslc libopenblas-dev nlohmann-json3-dev
           pip install numpy==1.26.4 onnx==1.18.0 onnxruntime==1.23.2 gguf==0.17.1
       - run: |
           url="https://huggingface.co/fox3000foxy/piper-voices-collection/resolve/81171151d112ec74568eaa21f4dcefa4cd69aad2/drewThomasson--Pipertts/content_piper_src_python_multi8plen147.onnx.onnx"
           curl -fsSL --retry 3 "$url" -o voice.onnx
           curl -fsSL --retry 3 "$url.json" -o voice.onnx.json
           git clone --quiet --depth 1 --branch b6500 https://github.com/ggml-org/llama.cpp.git llama
-          cmake -S llama -B build -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_CURL=OFF -DGGML_BUILD_TESTS=OFF -DGGML_BUILD_EXAMPLES=OFF -DGGML_NATIVE=OFF
-          cmake --build build --target ggml-base -j 3
+          cmake -DGGML_VULKAN=ON -S llama -B build -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_CURL=OFF -DGGML_BUILD_TESTS=OFF -DGGML_BUILD_EXAMPLES=OFF -DGGML_NATIVE=OFF
+          cmake --build build --target ggml-vulkan -j 3
           lib=$(dirname "$(find build -name 'libggml-base.so' | head -1)")
           g++ -O3 -std=c++17 -Illama/ggml/include obywatel-android/tools/multi8_native.cpp -L"$lib" -Wl,-rpath,"$lib" -lggml-base -lopenblas -o native
+          g++ -O3 -DMULTI8_VK -std=c++17 -Illama/ggml/include obywatel-android/tools/multi8_native.cpp -L"$lib" -Wl,-rpath,"$lib" -lggml-vulkan -lggml-base -o native-vk
           python obywatel-android/tools/multi8_gguf.py
-          MULTI8_NATIVE=./native python obywatel-android/tools/multi8_calibrate.py voice.onnx voice.onnx.json 128 out
+          MULTI8_NATIVE=./native MULTI8_VK=./native-vk python obywatel-android/tools/multi8_calibrate.py voice.onnx voice.onnx.json 128 out
           sha256sum out/*.onnx
       - uses: actions/upload-artifact@v4
         with:
