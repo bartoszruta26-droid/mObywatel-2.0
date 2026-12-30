@@ -691,7 +691,11 @@ private suspend fun installAssets(c: Context, paths: List<String>, progress: sus
             }
         }
 
-    suspend fun fitMulti8(c: Context, slot: Int, progress: (String) -> Unit) = withContext(Dispatchers.Default) {
+    suspend fun fitMulti8(c: Context, slot: Int, progress: (String) -> Unit) =
+        fitMulti8Profile(c,slot,progress,null)
+
+    suspend fun fitMulti8Profile(c: Context, slot: Int, progress: (String) -> Unit,
+        preview: ((DoubleArray) -> Unit)?) = withContext(Dispatchers.Default) {
         val revision = lock.withLock {
             check(hasVoice(c, slot) && fitReady(c)) { "Dodaj nagrania i pobierz enkoder dopasowania barwy" }
             revisions[slot]
@@ -746,8 +750,9 @@ private suspend fun installAssets(c: Context, paths: List<String>, progress: sus
             catch (_: LinkageError) { "Brak obsługi mieszanki w ONNX. " }
             ensureActive()
             check(!SystemReader.enabled(c) && c.readerStyle().slot == slot)
-            Multi8.activate(c, slot, best, blend)
-            scores to (validation + if (blend == null) "Wybrano pojedynczy głos." else "Zapisano wyuczone wagi mieszanki.")
+            if (preview == null) Multi8.activate(c, slot, best, blend)
+            else preview(blend ?: DoubleArray(8) { if (it == best) 1.0 else 0.0 })
+            scores to (validation + if (blend == null) "Wybrano pojedynczy głos." else if (preview == null) "Zapisano wyuczone wagi mieszanki." else "Dopasowano proporcje.")
         }
     }
 

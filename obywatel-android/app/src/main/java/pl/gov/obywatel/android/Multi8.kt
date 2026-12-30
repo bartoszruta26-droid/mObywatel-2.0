@@ -24,6 +24,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
 
     private val split = backend.startsWith("DEC_")
     private val workerCount = threads.coerceIn(1,7)
+    private val native = if (backend == "DEC_VULKAN") Multi8Native(File(folder,Multi8Native.NAME)) else null
     private var decoderPath: File? = null
     private var decoder: OrtSession? = null
     private val decoderCache = linkedMapOf<Long, Pair<OrtSession, String>>()
@@ -41,8 +42,17 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         val file = File(folder, "voice.onnx")
         model = try {
             OrtSession.SessionOptions().use { options ->
+                if (weights != null) {
+                    val (name, rows) = Multi8Table.read(file)
+                    val data = java.nio.ByteBuffer.allocateDirect(rows.size * 4)
+                        .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
+                    data.put(multi8Mix(rows, sid, weights))
+                    data.rewind()
+                    val tensor = OnnxTensor.createTensor(env, data, longArrayOf(8L, rows.size / 8L))
+                    table = tensor
+                    options.addInitializer(name, tensor)
+                }
                 if (split) {
-                    check(weights == null)
                     val pair = Multi8Split.files(file,cache)
                     decoderPath = pair.second
                     options.setIntraOpNumThreads(workerCount)
@@ -74,16 +84,6 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 }
                 if (hybrid) options.addXnnpack(mapOf("intra_op_num_threads" to threads.coerceIn(1,7).toString()))
                 probe?.let { check(it.mkdir()); options.enableProfiling(File(it, "run").path) }
-                if (weights != null) {
-                    val (name, rows) = Multi8Table.read(file)
-                    val data = java.nio.ByteBuffer.allocateDirect(rows.size * 4)
-                        .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
-                    data.put(multi8Mix(rows, sid, weights))
-                    data.rewind()
-                    val tensor = OnnxTensor.createTensor(env, data, longArrayOf(8L, rows.size / 8L))
-                    table = tensor
-                    options.addInitializer(name, tensor)
-                }
                 env.createSession(file.path, options).also { session ->
                     if (fixedLength != null) try {
                         val shape = (session.inputInfo.getValue("input").info as TensorInfo).shape
@@ -179,6 +179,14 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         val samples = multi8Samples(frames)
         require(z.info.shape.contentEquals(longArrayOf(1,192,frames)))
         require(voice.info.shape.contentEquals(longArrayOf(1,512,1)))
+        if (native != null) {
+            require(frames <= 1024) { "Zbyt długi fragment GGUF" }
+            val pcm = native.render(FloatArray(192*frames.toInt()).also { z.floatBuffer.get(it) },
+                FloatArray(512).also { voice.floatBuffer.get(it) })
+            check(pcm.size.toLong()==samples && pcm.all { it.isFinite() } && pcm.hasReaderSignal())
+            providerReport = "GGML Vulkan • Multi8 GGUF"
+            return pcm
+        }
         var usedQdq = false
         var fallbackToBase = false
         var pending: File? = null
@@ -358,6 +366,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
     override fun close() {
         try {
             try {
+                native?.close()
                 val sessions = (decoderCache.values.map { it.first } + listOfNotNull(decoder)).distinct()
                 decoderCache.clear()
                 decoder = null
@@ -465,9 +474,17 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val chosen = style.stockSid?.let { PiperSource(ENGINE,it.toString()) }
                         ?: bindings?.getOrPut(style.slot) { selected(c, style.slot) } ?: selected(c, style.slot)
                     val sid = chosen.speaker.toInt()
-                    val blend = multi8Strength(sid, chosen.blend, style.piperBlend)
-                    val available = extendedMulti8Engines(backends())
-                    val requested = when (style.backend) {
+                    val stock = style.stockSid != null && !benchmark && style.backend == "PIPER_AUTO"
+                    val settings = c.getSharedPreferences(STOCK,0)
+                    val blend = if (stock) {
+                        fun snapshot(): PiperSource {
+                            val mix = multi8Profile(settings.getString("mix-$sid",null))
+                            return PiperSource(ENGINE,sid.toString() + (mix?.joinToString(",", "|") ?: ""))
+                        }
+                        (bindings?.getOrPut(-1-sid) { snapshot() } ?: snapshot()).blend
+                    } else multi8Strength(sid, chosen.blend, style.piperBlend)
+                    val available = extendedMulti8Engines(backends()) + "DEC_VULKAN"
+                    val requested = if (stock && settings.getBoolean("nativeGGUF",false)) "DEC_VULKAN" else when (style.backend) {
                         "PIPER_AUTO" -> pref(c).getString(stockKey(),null)?.takeIf {
                             it in available
                         } ?: "CPU"
@@ -511,7 +528,10 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     catch (e: Exception) {
                         if (testing || selectedBackend == "CPU") throw e
                         ensureActive()
-                        if (style.backend == "PIPER_AUTO") pref(c).edit().putString(stockKey(),"CPU").apply()
+                        if (selectedBackend == "DEC_VULKAN") {
+                            android.util.Log.w("Multi8","Błąd GGUF, powrót do ONNX",e)
+                            settings.edit().putBoolean("nativeGGUF",false).apply()
+                        } else if (style.backend == "PIPER_AUTO") pref(c).edit().putString(stockKey(),"CPU").apply()
                         cooling[selectedBackend] = android.os.SystemClock.elapsedRealtime() + 120000L
                         session.close()
                         val result = speak("CPU")
@@ -519,7 +539,10 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     } catch (e: LinkageError) {
                         if (testing || selectedBackend == "CPU") throw e
                         ensureActive()
-                        if (style.backend == "PIPER_AUTO") pref(c).edit().putString(stockKey(),"CPU").apply()
+                        if (selectedBackend == "DEC_VULKAN") {
+                            android.util.Log.w("Multi8","Błąd GGUF, powrót do ONNX",e)
+                            settings.edit().putBoolean("nativeGGUF",false).apply()
+                        } else if (style.backend == "PIPER_AUTO") pref(c).edit().putString(stockKey(),"CPU").apply()
                         cooling[selectedBackend] = android.os.SystemClock.elapsedRealtime() + 120000L
                         session.close()
                         speak("CPU").first to "CPU • brak biblioteki $selectedBackend"

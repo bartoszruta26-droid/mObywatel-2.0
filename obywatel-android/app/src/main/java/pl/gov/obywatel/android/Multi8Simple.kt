@@ -54,6 +54,13 @@ internal fun SimpleMulti8Reader(source: String) {
         }
         task?.start()
     }
+    val importGguf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runTask {
+            Multi8Native.install(c,uri)
+            p.edit().putBoolean("nativeGGUF",true).apply()
+            "Włączono dekoder GGUF Vulkan"
+        }
+    }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) { uri ->
         val snapshot = pending
         pending = null
@@ -81,6 +88,38 @@ internal fun SimpleMulti8Reader(source: String) {
         if (text!=source) TextButton(onClick={text=source}) { Text("Przywróć tekst z aplikacji") }
         ReaderChoice("Głos",style.stockSid.toString(),(0..7).associate { "$it" to "Multi8 #$it" }) {
             update(style.asStock(it.toInt()))
+        }
+        val sid = style.stockSid ?: 0
+        val editable = !busy && !playing
+        ReaderDetails("Własna barwa • profil #$sid") {
+            var mix by remember(sid) { mutableStateOf(multi8Profile(p.getString("mix-$sid",null))
+                ?: DoubleArray(8) { if (it==sid) 1.0 else 0.0 }) }
+            Text("Ustaw proporcje głosów. Przy zapisie ich suma zostanie przeliczona do 100%.")
+            for (i in 0..7) {
+                Text("Głos #$i • ${(mix[i]*100).toInt()}")
+                Slider(value=mix[i].toFloat(),enabled=editable,onValueChange={ v ->
+                    mix=mix.copyOf().also { it[i]=v.toDouble() }
+                })
+            }
+            Button(enabled=editable && mix.sum()>0,onClick={
+                val weights = checkNotNull(multi8Profile(mix.joinToString(",")))
+                p.edit().putString("mix-$sid",weights.joinToString(",")).apply()
+                mix=weights
+                status="Zapisano profil #$sid"
+            }) { Text("Zapisz proporcje") }
+            TextButton(enabled=editable,onClick={
+                p.edit().remove("mix-$sid").apply()
+                mix=DoubleArray(8) { if (it==sid) 1.0 else 0.0 }
+                status="Przywrócono głos #$sid"
+            }) { Text("Przywróć oryginał") }
+            OutlinedButton(enabled=editable,onClick={ runTask {
+                val slot=c.readerStyle().slot
+                var fitted: DoubleArray? = null
+                val result=LocalPolishVoice.fitMulti8Profile(c,slot,
+                    { msg -> scope.launch { status=msg } }, { fitted=it })
+                mix=checkNotNull(fitted)
+                result.second + " Sprawdź proporcje i zapisz profil #$sid."
+            } }) { Text("Dopasuj do nagrań aktywnego profilu lektora") }
         }
         AndroidVoiceSwitch(style.stockSid ?: 0) { status=it }
         fun command(action: String) {
@@ -116,12 +155,20 @@ internal fun SimpleMulti8Reader(source: String) {
         SimpleToneSliders(style,::update)
         VoiceMasteringPanel(style.mastering,busy) { update(style.copy(mastering=it)) }
         TextButton(onClick={update(ReaderStyle(threads=style.threads).asStock(style.stockSid ?: 0))}) { Text("Przywróć neutralne brzmienie") }
-        ReaderDetails("Wydajność • ${Multi8.stockEngine(c) ?: "CPU"}") {
+        ReaderDetails("Wydajność • ${if (p.getBoolean("nativeGGUF",false)) "GGUF • eksperymentalny" else Multi8.stockEngine(c) ?: "CPU"}") {
+            OutlinedButton(enabled=editable,onClick={importGguf.launch(arrayOf("*/*"))}) {
+                Text("Importuj multi8-decoder.gguf i włącz Vulkan")
+            }
+            TextButton(enabled=editable,onClick={
+                p.edit().putBoolean("nativeGGUF",false).apply()
+                status="Włączono ONNX"
+            }) { Text("Używaj ONNX") }
             Text("Przy wolnej pamięci lektor dzieli CPU na dwie grupy. Zmiana liczby wątków obowiązuje od następnego odczytu.")
             Text("Wątki CPU • ${style.threads}")
             Slider(value=style.threads.toFloat(), valueRange=1f..7f, steps=5, enabled=!busy && !playing,
                 onValueChange={update(style.copy(threads=kotlin.math.round(it).toInt().coerceIn(1,7)))})
             TextButton(enabled=!busy && !playing,onClick={
+                p.edit().putBoolean("nativeGGUF",false).apply()
                 Multi8.selectStockCpu(c)
                 status="Wybrano CPU • podział wątków zależy od pamięci"
             }) { Text("Użyj CPU i pracy w grupach") }
