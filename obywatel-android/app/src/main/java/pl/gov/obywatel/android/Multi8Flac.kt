@@ -9,9 +9,9 @@ import com.arthenica.ffmpegkit.ReturnCode
 import kotlinx.coroutines.*
 import java.io.File
 
-internal fun encodeReaderFiles(manifest: File, output: File, format: AudioExport) {
+internal fun encodeReaderFiles(manifest: File, output: File, format: AudioExport, rate: Int = MULTI8_HQ_RATE, precision: Int = 20) {
     val session = FFmpegKit.executeWithArguments(arrayOf("-nostdin", "-y", "-f", "concat",
-        "-i", manifest.absolutePath, "-vn", *readerEncoding(format), output.absolutePath))
+        "-i", manifest.absolutePath, "-vn", *readerEncoding(format,rate,precision), output.absolutePath))
     check(ReturnCode.isSuccess(session.returnCode) && output.length() > 0) { "Błąd kodowania $format" }
 }
 
@@ -21,11 +21,11 @@ internal fun flacBlocks(start: Int, end: Int, buffer: Int): List<IntRange> {
     return (start until end step size).map { it until minOf(it+size, end) }
 }
 
-internal fun flacOffsets(frames: List<Long>): List<Long> {
+internal fun flacOffsets(frames: List<Long>, rate: Int = MULTI8_HQ_RATE): List<Long> {
     var sum = 0L
     return frames.map { n ->
         require(n > 0)
-        val ms = sum * 1000L / MULTI8_HQ_RATE
+        val ms = sum * 1000L / rate
         sum += n
         ms
     }
@@ -57,7 +57,7 @@ private class FlacBlock(val indices: IntRange, val file: File, val offsets: List
 
 // Keep only the playing block and its successor. Player ownership stays on Main.
 internal suspend fun playMulti8Flac(dir: File, blocks: List<IntRange>,
-    groups: String, render: suspend (Int) -> File, mark: suspend (Int) -> Unit
+    groups: String, rate: Int, precision: Int, render: suspend (Int) -> File, mark: suspend (Int) -> Unit
 ) = withContext(Dispatchers.Main.immediate) {
     val owned = mutableSetOf<FlacBlock>()
     suspend fun prepare(indices: IntRange): FlacBlock {
@@ -71,12 +71,12 @@ internal suspend fun playMulti8Flac(dir: File, blocks: List<IntRange>,
         val offsets = withContext(Dispatchers.IO) {
             val times = flacOffsets(files.map {
                 val info = ReaderWave.read(it)
-                check(info.rate == MULTI8_HQ_RATE && info.bits == 24)
+                check(info.rate == rate && info.bits == 24)
                 info.frames.toLong()
-            })
+            },rate)
             val manifest = File(dir,"block-${indices.first}.txt")
             manifest.writeText(files.joinToString("") { "file '${it.name}'\n" })
-            encodeReaderFiles(manifest,output,AudioExport.FLAC)
+            encodeReaderFiles(manifest,output,AudioExport.FLAC,rate,precision)
             manifest.delete()
             files.forEach { it.delete() }
             times
@@ -93,7 +93,7 @@ internal suspend fun playMulti8Flac(dir: File, blocks: List<IntRange>,
                 ensureActive()
                 mark(playing.indices.first)
                 if (!playing.linked) playing.player.start()
-                ReaderControl.quality.value = "FLAC • SoXR HQ • 92 kHz / 24 bity • $groups"
+                ReaderControl.quality.value = "FLAC • SoXR • $rate Hz / 24 bity • $groups"
                 val next = blocks.getOrNull(index+1)?.let { range ->
                     async {
                         val upcoming = prepare(range)

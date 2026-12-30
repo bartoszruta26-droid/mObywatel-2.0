@@ -82,8 +82,27 @@ internal object ReaderBooks {
                         }
                     }
                 }
+                "doc" -> {
+                    require(tmp.length() <= 16000000L) { "Limit DOC to 16 MB" }
+                    val bytes=tmp.readBytes()
+                    if (bytes.take(5).toByteArray().decodeToString()=="{\\rtf")
+                        readerRtf(String(bytes,Charsets.ISO_8859_1)) else readerDoc(bytes)
+                }
+                "rtf" -> {
+                    require(tmp.length()<=8000000L) { "Limit RTF to 8 MB" }
+                    readerRtf(tmp.readText(Charsets.ISO_8859_1))
+                }
+                "md","markdown","txt" -> {
+                    require(tmp.length()<=2000000L)
+                    val data=tmp.readBytes()
+                    val decoded=runCatching { data.decodeToString(throwOnInvalidSequence=true) }
+                        .getOrElse { String(data,charset("windows-1250")) }.removePrefix("\uFEFF")
+                    if(name.endsWith(".txt",true)) decoded else decoded
+                        .replace(Regex("""!?\[([^\]]+)]\([^)]+\)"""),"$1")
+                        .replace("**","").replace("__","").replace("`","")
+                }
                 "html", "htm" -> html(tmp.readText())
-                else -> { require(tmp.length() <= 2000000); tmp.readText() }
+                else -> error("Wybierz PDF, TXT, MD, DOC, DOCX, RTF, EPUB lub HTML")
             }
             check(value.isNotBlank()) { "Brak warstwy tekstowej. Dla skanu użyj OCR." }
             require(value.length <= 400000) { "Podziel dokument na części do 400 000 znaków" }
@@ -94,7 +113,7 @@ internal object ReaderBooks {
     suspend fun audiobook(c: Context, uri: Uri, job: ReadingJob, status: (String) -> Unit) {
         val chapters = job.text.split(Regex("""(?im)(?=^(?:rozdział|chapter|część)\s+|^#{1,2}\s+)"""))
             .map { it.trim() }.filter { it.isNotEmpty() }
-        require(chapters.size in 1..250)
+        require(chapters.size in 1..250) { "Audiobook wymaga od 1 do 250 rozdziałów" }
         val tmp = File.createTempFile("chapter-", ".mp3", c.cacheDir)
         try {
             withContext(Dispatchers.IO) {

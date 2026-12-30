@@ -35,7 +35,8 @@ internal fun SimpleMulti8Reader(source: String) {
     var task by remember { mutableStateOf<Job?>(null) }
     var format by remember { mutableStateOf(AudioExport.FLAC) }
     var pending by remember { mutableStateOf<Pair<ReadingJob,AudioExport>?>(null) }
-    val busy = task != null || pending != null
+    var book by remember { mutableStateOf<ReadingJob?>(null) }
+    val busy = task != null || pending != null || book != null
     val playing = ReaderControl.status.value.isNotBlank()
     fun update(next: ReaderStyle) {
         style = next
@@ -53,6 +54,21 @@ internal fun SimpleMulti8Reader(source: String) {
             finally { task=null }
         }
         task?.start()
+    }
+    val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if(uri!=null) runTask {
+            val imported=ReaderBooks.read(c,uri)
+            text=imported
+            "Wczytano ${imported.length} znaków"
+        }
+    }
+    val audiobook = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val snapshot=book
+        book=null
+        if(uri!=null && snapshot!=null) runTask {
+            ReaderBooks.audiobook(c,uri,snapshot) { status=it }
+            "Zapisano audiobook"
+        }
     }
     val importGguf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runTask {
@@ -94,6 +110,10 @@ internal fun SimpleMulti8Reader(source: String) {
             } }) { Text("Pobierz Multi8 • 128 MB") }
             return@Column
         }
+        OutlinedButton(enabled=!busy && !playing,onClick={ document.launch(arrayOf("*/*")) }) {
+            Text("Otwórz książkę lub dokument")
+        }
+        Text("PDF • TXT • MD • DOC • DOCX • RTF • EPUB",style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(text,{ text=it },modifier=Modifier.fillMaxWidth(),maxLines=6,
             label={Text("Tekst do czytania")})
         if (text!=source) TextButton(onClick={text=source}) { Text("Przywróć tekst z aplikacji") }
@@ -132,7 +152,7 @@ internal fun SimpleMulti8Reader(source: String) {
                 result.second + " Sprawdź proporcje i zapisz profil #$sid."
             } }) { Text("Dopasuj do nagrań aktywnego profilu lektora") }
         }
-        AndroidVoiceSwitch(style.stockSid ?: 0) { status=it }
+        ReaderDetails("Głos systemowy Androida") { AndroidVoiceSwitch(style.stockSid ?: 0) { status=it } }
         fun command(action: String) {
             status=""
             runCatching { ReaderControl.send(c,action,if (action=="play") request() else null) }
@@ -152,18 +172,30 @@ internal fun SimpleMulti8Reader(source: String) {
             Text(ReaderControl.quality.value)
             Text("Zmiany obejmą fragmenty, które nie zostały jeszcze przygotowane.")
         }
-        Row {
-            Switch(checked=hq,enabled=!busy && !playing,onCheckedChange={
-                hq=it
-                p.edit().putBoolean("hq",it).apply()
-            })
-            Text(" SoXR HQ • odczyt FLAC")
-        }
-        ReaderChoice("Czytanie",style.readMode,TtsReadingPlanner.modes) {
-            update(style.copy(readMode=it))
-        }
-        Multi8Live(style,hq,!busy,0)
         SimpleToneSliders(style,::update)
+        ReaderDetails("Jakość i SoXR • ${style.soxrRate} Hz") {
+            Text("Precyzja SoXR • ${style.soxrBits} bit")
+            Slider(value=style.soxrBits.toFloat(),valueRange=16f..28f,steps=11,enabled=editable,
+                onValueChange={update(style.copy(soxrBits=kotlin.math.round(it).toInt()))})
+            Text("Częstotliwość • ${style.soxrRate} Hz")
+            Slider(value=readerRates.indexOf(style.soxrRate).coerceAtLeast(0).toFloat(),
+                valueRange=0f..readerRates.lastIndex.toFloat(),steps=readerRates.size-2,enabled=editable,
+                onValueChange={update(style.copy(soxrRate=readerRates[kotlin.math.round(it).toInt()]))})
+            Row {
+                Switch(checked=hq,enabled=editable,onCheckedChange={
+                    hq=it
+                    p.edit().putBoolean("hq",it).apply()
+                })
+                Text(" Odsłuch FLAC z SoXR")
+            }
+            Text("WAV i FLAC zachowują wybraną częstotliwość. MP3, AAC i OGG używają 48 kHz.")
+        }
+        ReaderDetails("Czytanie i odsłuch") {
+            ReaderChoice("Czytanie",style.readMode,TtsReadingPlanner.modes) {
+                update(style.copy(readMode=it))
+            }
+            Multi8Live(style,hq,!busy,0)
+        }
         VoiceMasteringPanel(style.mastering,busy) { update(style.copy(mastering=it)) }
         TextButton(onClick={update(ReaderStyle(threads=style.threads).asStock(style.stockSid ?: 0))}) { Text("Przywróć neutralne brzmienie") }
         ReaderDetails("Wydajność • ${if (p.getBoolean("nativeGGUF",false)) "GGUF • eksperymentalny" else Multi8.stockEngine(c) ?: "CPU"}") {
@@ -201,7 +233,12 @@ internal fun SimpleMulti8Reader(source: String) {
             pending=request() to format
             runCatching { save.launch("Lektor.${format.name.lowercase()}") }
                 .onFailure { pending=null; status="Brak aplikacji zapisu" }
-        }) { Text("Zapisz $format") }
+        }) { Text("Zapisz plik • $format") }
+        OutlinedButton(enabled=editable && text.isNotBlank(),onClick={
+            book=request()
+            runCatching { audiobook.launch("Audiobook.zip") }
+                .onFailure { book=null; status="Brak aplikacji zapisu" }
+        }) { Text("Zapisz audiobook • rozdziały MP3 w ZIP") }
     }
 }
 
@@ -212,14 +249,16 @@ private fun SimpleToneSliders(s: ReaderStyle, change:(ReaderStyle)->Unit) {
         Slider(value=v.coerceIn(range),valueRange=range,onValueChange=set)
     }
     control("Tempo",s.rate,.5f..2f) { change(s.copy(rate=it)) }
-    control("Wysokość w półtonach",s.pitch,-4f..4f) { change(s.copy(pitch=it)) }
-    control("Ciepło",s.warmth,-4f..4f) { change(s.copy(warmth=it)) }
+    control("Ton (półtony)",s.pitch,-4f..4f) { change(s.copy(pitch=it)) }
+    control("Barwa • ciepło",s.warmth,-4f..4f) { change(s.copy(warmth=it)) }
     control("Głośność (dB)",s.gain.toFloat(),-18f..6f) { change(s.copy(gain=it.toInt())) }
+    ReaderDetails("Ekspresja, rytm i pauzy") {
     control("Ekspresja",s.emotion,.1f..1f) { change(s.copy(emotion=it)) }
     control("Zmienność barwy",s.piperNoise,0f..1.2f) { change(s.copy(piperNoise=it)) }
     control("Zmienność rytmu",s.piperRhythm,0f..1.2f) { change(s.copy(piperRhythm=it)) }
     control("Dodatkowa pauza (ms)",s.sentenceGap.toFloat(),0f..1000f) {
         change(s.copy(sentenceGap=it.toInt()))
+    }
     }
 }
 

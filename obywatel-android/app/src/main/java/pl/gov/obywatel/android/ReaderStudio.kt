@@ -70,8 +70,9 @@ internal fun masteringFilters(m: VoiceMastering): List<String> = buildList {
 }
 
 internal const val MULTI8_HQ_RATE = 92000
-internal fun readerMasteringRateFilter(rate: Int) =
-    "aresample=$rate:resampler=soxr:precision=${if (rate == MULTI8_HQ_RATE) 20 else 28}"
+internal val readerRates = listOf(24000,32000,44100,48000,88200,92000,96000)
+internal fun readerMasteringRateFilter(rate: Int, precision: Int = if (rate == MULTI8_HQ_RATE) 20 else 28) =
+    "aresample=$rate:resampler=soxr:precision=${precision.coerceIn(16, 28)}"
 internal const val READER_PEAK_LIMIT = "alimiter=limit=0.891:attack=5:release=70:level=0:latency=1"
 
 internal data class ReaderStyle(
@@ -83,7 +84,7 @@ internal data class ReaderStyle(
     val cast: Map<String, Int> = emptyMap(), val rate: Float = 1f, val gain: Int = 0,
     val piperNoise: Float = .3f, val piperRhythm: Float = .3f, val piperBlend: Float = 1f,
     val sentenceGap: Int = 0, val ssmlMode: String = "AUTO", val readMode: String = "AUTO", val bufferSec: Int = 3, val lastRtf: Float = 1f,
-    val pitchMatch: Float = 1f, val dspStrength: Float = .36f, val mastering: VoiceMastering = VoiceMastering(), val stockSid: Int? = null
+    val pitchMatch: Float = 1f, val dspStrength: Float = .36f, val mastering: VoiceMastering = VoiceMastering(), val stockSid: Int? = null, val soxrRate: Int = MULTI8_HQ_RATE, val soxrBits: Int = 20
 )
 
 internal fun Context.readerStyle() = readerStyle("reader_voice")
@@ -99,13 +100,16 @@ internal fun Context.readerStyle(store: String): ReaderStyle {
         rate = p.getFloat("piperRate", 1f).coerceIn(.5f, 2f), gain = p.getInt("piperGain", 0).coerceIn(-18, 6),
         piperNoise = p.getFloat("piperNoise", .3f).coerceIn(0f, 1.2f),
         piperRhythm = p.getFloat("piperRhythm", .3f).coerceIn(0f, 1.2f),
-        piperBlend = p.getFloat("piperBlend", 1f).coerceIn(0f, 1f), mastering = VoiceMastering.load(p))
+        piperBlend = p.getFloat("piperBlend", 1f).coerceIn(0f, 1f), mastering = VoiceMastering.load(p),
+        soxrRate=p.getInt("soxrRate",92000).takeIf { it in readerRates } ?: 92000,
+        soxrBits=p.getInt("soxrBits",20).coerceIn(16,28))
 }
 
 internal fun Context.saveStyle(s: ReaderStyle) = saveStyle(s, "reader_voice")
 
 internal fun Context.saveStyle(s: ReaderStyle, store: String) {
     val edit = getSharedPreferences(store, 0).edit()
+    edit.putInt("soxrRate",s.soxrRate).putInt("soxrBits",s.soxrBits)
     s.mastering.save(edit)
     edit.putFloat("pitchMatch",s.pitchMatch).putInt("sentenceGap",s.sentenceGap).putString("ssmlMode",s.ssmlMode).putString("readingMode",s.readMode).putInt("bufferSec",s.bufferSec).putFloat("dspStrength",s.dspStrength)
     edit.putFloat("emotion", s.emotion)
@@ -405,7 +409,7 @@ internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: St
         val out = File(file.path + ".fx.wav")
         try {
             val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-i",file.path,
-                "-af",(filters + readerMasteringRateFilter(outputRate) +
+                "-af",(filters + readerMasteringRateFilter(outputRate,style.soxrBits) +
                     (if (style.mastering.limiter) listOf(READER_PEAK_LIMIT) else emptyList())).joinToString(","),
                 "-ac","1","-c:a",if (outputBits == 24) "pcm_s24le" else "pcm_s16le",out.path))
             check(ReturnCode.isSuccess(result.returnCode) && out.length() > 44 && out.renameTo(file)) {
