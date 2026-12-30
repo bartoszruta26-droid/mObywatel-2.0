@@ -256,7 +256,7 @@ static pair<T,T> front(ggml_context *ctx,const J &graph,D ids,int sid,F scales,m
                 else if(op=="Tanh")o=tanhf(x);
                 else if(op=="RandomNormalLike")o=noise(rng);
                 else if(op=="Cast")o=p["to"]==7?truncf(x):p["to"]==9?float(x!=0):x;
-                else if(op=="Clip")o=min(max(x,b.size()?z:-INFINITY),args.size()>2?get(2).x.at(0):INFINITY);
+                else if(op=="Clip")o=min(max(x,b.size()?z:-INFINITY),args.size()>2&&args[2]!=""?get(2).x.at(0):INFINITY);
                 else throw runtime_error(op);
             }
         }
