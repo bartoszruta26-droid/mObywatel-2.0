@@ -34,9 +34,10 @@ writer.close()
 print("front hash",hashlib.sha256(Path("front.gguf").read_bytes()).hexdigest())
 enc=ort.InferenceSession("front.onnx")
 alphabet=json.loads(Path("voice.onnx.json").read_text())["phoneme_id_map"]
+dec=ort.InferenceSession("decoder.onnx")
 for i,text in enumerate(["Dzień dobry.", "Która jest godzina?", TEXTS[0]]):
     ids=encode(text,alphabet)
     z,v=enc.run(["/Mul_7_output_0","/Unsqueeze_output_0"],dict(input=np.array([ids],np.int64),
         input_lengths=np.array([len(ids)],np.int64),sid=np.array([i],np.int64),scales=np.array([0,1,0],np.float32)))
     Path(f"case{i}").write_text(json.dumps([ids,i,z.shape[-1]]))
-    Path(f"expected{i}").write_bytes(z.tobytes()+v.tobytes())
+    Path(f"expected{i}").write_bytes(z.tobytes()+v.tobytes()+dec.run(None,{"/Mul_7_output_0":z,"/Unsqueeze_output_0":v})[0].tobytes())

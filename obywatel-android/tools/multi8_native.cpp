@@ -94,7 +94,7 @@ static void product(bool trans,int m,int n,int k,const float *a,const float *b,f
     check(left->ne[0]==k && left->ne[1]==m);
     auto *right=ggml_new_tensor_2d(ctx,GGML_TYPE_F32,k,n);
     auto *result=ggml_mul_mat(ctx,left,right);
-#ifdef MULTI8_JNI
+#if defined(MULTI8_JNI) || defined(MULTI8_FRONT)
     check(ggml_prec_set_acc(result,GGML_PREC_F32));
 #else
     ggml_mul_mat_set_prec(result,GGML_PREC_F32);
@@ -205,6 +205,9 @@ static Signal decode(ggml_context *ctx,const J &graph,Signal z,Signal voice){
     }
     return move(values.at("output"));
 }
+#if defined(MULTI8_FRONT) || defined(MULTI8_JNI)
+#include "multi8_front.hpp"
+#endif
 #ifdef MULTI8_JNI
 #include <jni.h>
 struct VoiceDecoder {
@@ -266,13 +269,16 @@ extern "C" JNIEXPORT jfloatArray JNICALL JNI_FN(renderModel)(JNIEnv *e,jobject,j
 }
 #else
 #ifdef MULTI8_FRONT
-#include "multi8_front.hpp"
 int main(){
     ggml_context *ctx=nullptr;
     auto f=gguf_init_from_file("front.gguf",{false,&ctx});
     check(f&&ctx);
     auto g=J::parse(gguf_get_val_str(f,gguf_find_key(f,"piper.front")));
     mt19937 rng(42);
+    ggml_context *dc=nullptr;
+    auto df=gguf_init_from_file("out/multi8-decoder.gguf",{false,&dc});
+    check(df&&dc);
+    auto dg=J::parse(gguf_get_val_str(df,gguf_find_key(df,"piper.graph")));
     for(int i=0;i<3;i++){
         string n=to_string(i);
         J spec;ifstream("case"+n)>>spec;
@@ -286,7 +292,18 @@ int main(){
             cerr<<"front error "<<sqrt(err/norm)<<endl;
             check(err<0.0001*norm);
         }
+        if(i==0){
+            Signal z(192,out.first.d.back()),voice(512,1);
+            z.x=move(out.first.x);voice.x=move(out.second.x);
+            auto audio=decode(dc,dg,move(z),move(voice));
+            check(audio.x.size()==spec[2].get<int>()*256u);
+            double diff=0,power=0;
+            for(float x:audio.x){float a;check(bool(ref.read((char*)&a,4)));diff+=pow(x-a,2);power+=a*a;}
+            cerr<<"PCM relative "<<sqrt(diff/power)<<endl;
+            check(diff<0.0001*power);
+        }
     }
+    gguf_free(df);ggml_free(dc);
     gguf_free(f);ggml_free(ctx);
 }
 #else

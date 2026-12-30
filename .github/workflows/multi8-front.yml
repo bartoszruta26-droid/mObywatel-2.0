@@ -24,12 +24,22 @@ jobs:
           url="https://huggingface.co/fox3000foxy/piper-voices-collection/resolve/81171151d112ec74568eaa21f4dcefa4cd69aad2/drewThomasson--Pipertts/content_piper_src_python_multi8plen147.onnx.onnx"
           curl -fsSL --retry 3 "$url" -o voice.onnx
           curl -fsSL --retry 3 "$url.json" -o voice.onnx.json
+          python obywatel-android/tools/multi8_gguf.py
           python obywatel-android/tools/multi8_front.py
           curl -fsSL https://github.com/ggml-org/llama.cpp/archive/1579b02545274244eb159d204218d8dfab37baf0.tar.gz -o llama.tar.gz
           mkdir llama
           tar -xf llama.tar.gz --strip-components=1 -C llama
-          cmake -S llama -B build -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF
-          cmake --build build --target ggml-base -j 3
+          cmake -DGGML_VULKAN=ON -S llama -B build -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF
+          cmake --build build --target ggml-vulkan -j 3
           lib=$(dirname "$(find build -name 'libggml-base.so' | head -1)")
-          g++ -O2 -std=c++17 -DMULTI8_FRONT -Illama/ggml/include obywatel-android/tools/multi8_native.cpp -L"$lib" -Wl,-rpath,"$lib" -lggml-base -lopenblas -o front
-          OPENBLAS_NUM_THREADS=2 ./front
+          g++ -O2 -std=c++17 -DMULTI8_FRONT -DMULTI8_VK -Illama/ggml/include obywatel-android/tools/multi8_native.cpp -L"$lib" -Wl,-rpath,"$lib" -lggml-vulkan -lggml-base -lopenblas -o front
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP"
+          export GGML_VK_VISIBLE_DEVICES=0 GGML_VK_DISABLE_F16=1 GGML_VK_DISABLE_COOPMAT=1 GGML_VK_DISABLE_COOPMAT2=1
+          ./front
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multi8-gguf-pair
+          path: |
+            front.gguf
+            out/multi8-decoder.gguf
+          retention-days: 7

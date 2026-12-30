@@ -119,7 +119,7 @@ static pair<T,T> front(ggml_context *ctx,const J &graph,D ids,int sid,F scales,m
         }else if(op=="MatMul"){
             int m=a.d.at(r-2),k=a.d.back(),n=b.d.back();
             check(k==b.d.at(b.rank()-2));
-            T aa=a,bb=b;aa.d.resize(r-2);bb.d.resize(b.rank()-2);
+            T aa,bb;aa.d=a.d;bb.d=b.d;aa.d.resize(r-2);bb.d.resize(b.rank()-2);
             D d=broad(aa.d,bb.d);T batches(d);
             d.push_back(m);d.push_back(n);y=T(d);
             for(int i=0;i<batches.size();i++){
@@ -271,8 +271,6 @@ static pair<T,T> front(ggml_context *ctx,const J &graph,D ids,int sid,F scales,m
                 else throw runtime_error(op);
             }
         }
-        if(step>=5475&&step<=5503)cerr<<step<<" "<<dest<<" "<<J(y.d)<<" "<<(y.size()?y.x[0]:0)<<endl;
-        if(!all_of(y.x.begin(),y.x.end(),[](float x){return isfinite(x);}))cerr<<"nonfinite "<<step<<" "<<dest<<endl;
         v[dest]=move(y);
         for(auto &k:args)if(--uses[k.get<string>()]==0 && k!="/Unsqueeze_output_0")v.erase(k.get<string>());
         step++;
