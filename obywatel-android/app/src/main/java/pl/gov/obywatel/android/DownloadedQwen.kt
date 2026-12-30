@@ -136,7 +136,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
                     prefs.edit().putString("last_window_model", pack.key).putInt("last_window", actual).apply()
                 }) else null,
                 fixedWindow = !testing,
-                pagedBatch = if (safe && paged) 64 else (preset?.batch ?: 0),
+                pagedBatch = if (safe && !pack.onnx) 64 else (preset?.batch ?: 0),
                 adaptiveOutput = longReply || paged || !testing, mode = when {
                     !supportsThinking -> 0
                     !testing && prefs.getBoolean("native_thinking", true) -> 2
@@ -207,14 +207,19 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
             }
             val winner = race.winner()
             if (winner == null) {
-                report("Brak dwóch poprawnych prób. Sprawdź pamięć i temperaturę.")
-                return@runOrBusy false
+                if (pack.onnx) {
+                    report("Brak dwóch poprawnych prób. Sprawdź pamięć i temperaturę.")
+                    return@runOrBusy false
+                }
+                layers = 0
+                LlamaGenerationCheckResult.FAILED
+            } else {
+                layers = winner.removePrefix("VK").toIntOrNull() ?: 0
+                backend = if (pack.onnx) winner else "CPU"
+                scores = " • średnio: " + race.summary() +
+                    if (failed.isEmpty()) "" else " • pominięto: " + failed.joinToString()
+                LlamaGenerationCheckResult.GENERATED_TEXT
             }
-            layers = winner.removePrefix("VK").toIntOrNull() ?: 0
-            backend = if (pack.onnx) winner else "CPU"
-            scores = " • średnio: " + race.summary() +
-                if (failed.isEmpty()) "" else " • pominięto: " + failed.joinToString()
-            LlamaGenerationCheckResult.GENERATED_TEXT
         } else checkCandidate(layers, backend, backend != "CPU")
         if (pack.onnx && backend != "CPU" && !preflightFailure.get() &&
             result != LlamaGenerationCheckResult.GENERATED_TEXT) {
@@ -222,11 +227,17 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
             scores = " • wybrany QNN niedostępny"
             result = checkCandidate(0, backend, false)
         }
-        if (!preflightFailure.get() && !pack.onnx && (paged || pack.isDistill38 || layers > 0 || !options.mmap || options.keyBits != 16) &&
+        if (!preflightFailure.get() && !pack.onnx &&
             (result == LlamaGenerationCheckResult.FAILED || result == LlamaGenerationCheckResult.NO_RESULT)) {
             currentCoroutineContext().ensureActive()
+            val state = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
+            if (state.low || (state.thermal ?: 0) >= 3) {
+                report("Próba CPU wstrzymana z powodu niskiej pamięci lub wysokiej temperatury.")
+                return@runOrBusy false
+            }
+            report("Ponawiam test GGUF na CPU • mmap • FP16 • 64/32")
             safe = true
-            result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, true, 0, preset = preset),
+            result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, true, 0, engineReport = report, preset = preset),
                 id, polishCheck = pack.isBielik, timeoutMs = timeout)
         }
         activationMode = when {
