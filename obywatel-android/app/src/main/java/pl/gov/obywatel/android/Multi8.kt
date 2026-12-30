@@ -17,16 +17,16 @@ import java.util.UUID
 import java.util.zip.ZipInputStream
 import kotlin.math.*
 
-internal class Multi8 private constructor(private val folder: File, sid: Int = 0, weights: DoubleArray? = null, threads: Int = 7, private val backend: String = "CPU", cache: File = folder, private val fixedLength: Int? = null) : AutoCloseable {
+internal class Multi8 private constructor(private val folder: File, sid: Int = 0, weights: DoubleArray? = null, threads: Int = 7, private val backend: String = "CPU", cache: File = folder, private val fixedLength: Int? = null, app: Context? = null) : AutoCloseable {
     private val env by lazy { OrtEnvironment.getEnvironment() }
-    private val fullGraph = backend=="DEC_VULKAN" && File(folder,Multi8Native.FRONT).isFile
+    private val fullGraph = backend=="DEC_VULKAN"
+    private val worker = if(fullGraph) Multi8Client(checkNotNull(app)) else null
     private val mixture = weights?.copyOf()
     private val alphabet: Map<String, Long>
     private val model: OrtSession?
 
     private val split = backend.startsWith("DEC_")
     private val workerCount = threads.coerceIn(1,7)
-    private val native = if (backend == "DEC_VULKAN") Multi8Native(File(folder,Multi8Native.NAME)) else null
     private var decoderPath: File? = null
     private var decoder: OrtSession? = null
     private val decoderCache = linkedMapOf<Long, Pair<OrtSession, String>>()
@@ -48,7 +48,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val (name, rows) = Multi8Table.read(file)
                     val data = java.nio.ByteBuffer.allocateDirect(rows.size * 4)
                         .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
-                    data.put(native?.withSpeaker(rows,sid,weights) ?: multi8Mix(rows, sid, weights))
+                    data.put(multi8Mix(rows, sid, weights))
                     data.rewind()
                     val tensor = OnnxTensor.createTensor(env, data, longArrayOf(8L, rows.size / 8L))
                     table = tensor
@@ -109,12 +109,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
 
     fun speakNative(text: String, sid: Int, style: ReaderStyle, options: OrtSession.RunOptions? = null): FloatArray {
         require(sid in 0..7)
-        if(fullGraph) {
-            val pcm=checkNotNull(native).speak(Multi8Polish.ids(text,alphabet),sid,multi8Scales(style),mixture)
-            check(pcm.all { it.isFinite() } && pcm.hasReaderSignal())
-            providerReport="Multi8 GGUF • enkoder i dekoder GGML Vulkan"
-            return pcm
-        }
+        check(!fullGraph)
         return OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(sid.toLong())), longArrayOf(1)).use { speaker ->
             synthesize(text, speaker, style, options).also { if (!split) verifyProvider(checkNotNull(model)) }
         }
@@ -140,11 +135,11 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         }
     }
     internal suspend fun cancellableSpeech(text: String, sid: Int, style: ReaderStyle): FloatArray =
-        suspendCancellableCoroutine { continuation ->
-            if(fullGraph) {
-                if(continuation.isActive) continuation.resumeWith(runCatching { speakNative(text,sid,style) })
-                return@suspendCancellableCoroutine
-            }
+        if (worker != null) {
+            val result=worker.speak(Multi8Polish.ids(text,alphabet),sid,multi8Scales(style),mixture)
+            providerReport=result.second
+            result.first
+        } else suspendCancellableCoroutine { continuation ->
             val options = OrtSession.RunOptions()
             var closed = false
             continuation.invokeOnCancellation {
@@ -191,14 +186,6 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         val samples = multi8Samples(frames)
         require(z.info.shape.contentEquals(longArrayOf(1,192,frames)))
         require(voice.info.shape.contentEquals(longArrayOf(1,512,1)))
-        if (native != null) {
-            require(frames <= 1024) { "Zbyt długi fragment GGUF" }
-            val pcm = native.render(FloatArray(192*frames.toInt()).also { z.floatBuffer.get(it) },
-                FloatArray(512).also { voice.floatBuffer.get(it) })
-            check(pcm.size.toLong()==samples && pcm.all { it.isFinite() } && pcm.hasReaderSignal())
-            providerReport = "GGML Vulkan • Multi8 GGUF"
-            return pcm
-        }
         var usedQdq = false
         var fallbackToBase = false
         var pending: File? = null
@@ -378,7 +365,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
     override fun close() {
         try {
             try {
-                native?.close()
+                worker?.close()
                 val sessions = (decoderCache.values.map { it.first } + listOfNotNull(decoder)).distinct()
                 decoderCache.clear()
                 decoder = null
@@ -497,7 +484,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         }
                         (bindings?.getOrPut(-1-sid) { snapshot() } ?: snapshot()).blend
                     } else multi8Strength(sid, chosen.blend, style.piperBlend)
-                    val useNative = standalone || (stock && settings.getBoolean("nativeGGUF",false))
+                    val useNative = standalone || (stock && settings.getBoolean("nativeGGUF",false) && Multi8Native.ready(dir(c)))
                     val available = if(useNative) listOf("DEC_VULKAN") else extendedMulti8Engines(backends())
                     val requested = if (useNative) "DEC_VULKAN" else when (style.backend) {
                         "PIPER_AUTO" -> pref(c).getString(stockKey(),null)?.takeIf {
@@ -529,7 +516,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                             Multi8Polish.ids(text, readAlphabet(json)).size
                         }
                         val signature = "$sid/${blend?.joinToString(",")}/$workers/$mode/$length"
-                        return session.run(signature, { Multi8(dir(c), sid, blend, workers, mode, c.cacheDir, length) }) {
+                        return session.run(signature, { Multi8(dir(c), sid, blend, workers, mode, c.cacheDir, length, c.applicationContext) }) {
                             ensureActive()
                             val pcm = it.cancellableSpeech(text, sid, style)
                             ensureActive()

@@ -42,7 +42,17 @@ struct Weight {
 using Weights=map<const float*,unique_ptr<Weight>>;
 static thread_local Weights *resident=nullptr;
 #endif
+static thread_local bool multi8Cpu = false;
 static void product(bool trans,int m,int n,int k,const float *a,const float *b,float *dst,const float *key=nullptr){
+    if(multi8Cpu){
+        for(int i=0;i<m;i++) for(int q=0;q<k;q++){
+            float coeff=trans?a[q*m+i]:a[i*k+q];
+            const float *row=b+q*n;
+            float *out=dst+i*n;
+            for(int j=0;j<n;j++) out[j]+=coeff*row[j];
+        }
+        return;
+    }
     if(!key) key=a;
 #ifdef MULTI8_VK
     // Avoid large N dispatches on Mesa and bound the intermediate Vulkan buffers.
@@ -248,6 +258,9 @@ extern "C" JNIEXPORT jlong JNICALL JNI_FN(openModel)(JNIEnv *e,jobject,jstring p
         d->graph=J::parse(gguf_get_val_str(d->file,id));
         return reinterpret_cast<jlong>(d.release());
     }catch(...){return 0;}
+}
+extern "C" JNIEXPORT void JNICALL JNI_FN(cpuMode)(JNIEnv*,jobject,jboolean cpu){
+    multi8Cpu=cpu;
 }
 extern "C" JNIEXPORT jfloatArray JNICALL JNI_FN(speakGraph)(JNIEnv *e,jobject,jlong ptr,jstring path,
     jintArray input,jint sid,jfloatArray scales,jfloatArray mix){

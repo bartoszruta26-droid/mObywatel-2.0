@@ -123,10 +123,12 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         try {
             if (fixed.stockSid != null && folder == null && Multi8.onnxInstalled(this) && !getSharedPreferences(STOCK,0).getBoolean("nativeGGUF",false) && !getSharedPreferences(STOCK,0).contains("mix-${fixed.stockSid}")) workers.open(this,fixed,parts.size-start)
             supervisorScope {
-                var flacMode = folder == null && job.highQuality &&
-                    (fixed.stockSid != null || getSharedPreferences("reader_voice",0).getBoolean("flacPlayback",true))
-                suspend fun prepareOne(i: Int): Pair<File, Long> = withContext(Dispatchers.Default) {
+                var flacMode = folder == null && job.highQuality && fixed.soxrEnabled &&
+                    (if(fixed.stockSid!=null) getSharedPreferences(STOCK,0).getBoolean("flacMonitor",false)
+                    else getSharedPreferences("reader_voice",0).getBoolean("flacPlayback",true))
+                suspend fun prepareOne(i: Int, release: () -> Unit): Triple<File, Long, Long> = withContext(Dispatchers.Default) {
                     val started = android.os.SystemClock.elapsedRealtime()
+                    var rawMs = 0L
                     val part = parts[i]
                     val file = File(folder ?: scratch!!, "$i.wav")
                     val activeStyle = if (folder == null && fixed.stockSid != null)
@@ -141,7 +143,10 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                             ensureActive()
                             writeVoiceWave(trimPiperSilence(pcm,Multi8.RATE,selected.sentenceGap),file,Multi8.RATE)
                         } else LocalPolishVoice.readSelected(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
-                        val hq = folder != null || job.highQuality
+                        rawMs=android.os.SystemClock.elapsedRealtime()-started
+                        release()
+                        ensureActive()
+                        val hq = fixed.soxrEnabled && (folder != null || job.highQuality)
                         try {
                             shapeVoice(file, selected.copy(rate = 1f), part,
                                 outputRate = if (hq) fixed.soxrRate else Multi8.RATE,
@@ -156,14 +161,14 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         }
                     } catch (e: LinkageError) { error("Brak lokalnego środowiska syntezy") }
                     catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
-                    file to (android.os.SystemClock.elapsedRealtime() - started)
+                    Triple(file,android.os.SystemClock.elapsedRealtime() - started,rawMs)
                 }
                 if (flacMode) {
                     var announced = false
                     try {
                         supervisorScope {
-                            val queue = Multi8Lookahead(this, workers.parallel, ::prepareOne)
-                            val ahead = if (workers.parallel) 3 else 1
+                            val queue = Multi8Lookahead.staged(this, workers.parallel, ::prepareOne)
+                            val ahead = if (workers.parallel) 3 else 2
                             try {
                                 playMulti8Flac(checkNotNull(scratch), flacBlocks(start,parts.size,job.style.bufferSec),
                                     if (workers.parallel) "CPU ${(fixed.threads+1)/2} + ${fixed.threads/2}" else "1 sesja", fixed.soxrRate, fixed.soxrBits,
@@ -190,8 +195,13 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         flacMode = false
                     }
                 }
-                val pending = Multi8Lookahead(this, workers.parallel, ::prepareOne)
-                if (workers.parallel) pending.fill(start,parts.size,3)
+                val pending = Multi8Lookahead.staged(this, workers.parallel, ::prepareOne)
+                if (folder==null) {
+                    val ram=android.app.ActivityManager.MemoryInfo()
+                    this@renderSpeech.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(ram)
+                    if(!ram.lowMemory && ram.availMem>ram.threshold+350000000L)
+                        pending.fill(start,parts.size,if(workers.parallel) 3 else 2)
+                }
                 try {
                 for (i in start until parts.size) {
                     val language = ReaderScene.language(parts[i], lang)
@@ -201,7 +211,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         stream.notifyPlayed()
                         withTimeoutOrNull(16L) { item.join() }
                     }
-                    val (current, elapsedMs) = try { item.await() }
+                    val (current, elapsedMs, rawMs) = try { item.await() }
                     catch (e: CancellationException) { throw e }
                     catch (e: Exception) { stream.drain(); throw e }
                     if (folder == null) {
@@ -231,7 +241,8 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                                 job.highQuality -> "Piper • format źródłowy • SoXR/efekty niedostępne"
                                 else -> "Piper • ${info.rate / 1000.0} kHz"
                             }) + String.format(Locale.forLanguageTag("pl-PL"), " • RTF z efektami %.2f",
-                                elapsedMs / (1000.0 * info.seconds))
+                                elapsedMs / (1000.0 * info.seconds)) +
+                                " • synteza $rawMs ms • efekty ${elapsedMs-rawMs} ms"
                         }
                         current.delete()
                     }
@@ -299,7 +310,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
     }
 }
 
-internal fun readerEncoding(format: AudioExport, outputRate: Int = 92000, precision: Int? = null): Array<String> {
+internal fun readerEncoding(format: AudioExport, outputRate: Int = 92000, precision: Int? = null, soxr: Boolean = true): Array<String> {
     val rate = when (format) {
         AudioExport.MP3, AudioExport.AAC, AudioExport.OGG -> 48000
         else -> outputRate
@@ -309,7 +320,7 @@ internal fun readerEncoding(format: AudioExport, outputRate: Int = 92000, precis
         AudioExport.MP3 -> arrayOf("-b:a", "320k")
         else -> emptyArray<String>()
     }
-    return arrayOf("-af", readerMasteringRateFilter(rate,precision ?: if(rate==92000) 20 else 28), "-ar", rate.toString(),
+    return arrayOf("-af", if(soxr) readerMasteringRateFilter(rate,precision ?: if(rate==92000) 20 else 28) else "aresample=$rate", "-ar", rate.toString(),
         "-c:a", format.codec, *extras)
 }
 
@@ -393,7 +404,7 @@ internal suspend fun Context.exportSpeech(job: ReadingJob, format: AudioExport, 
         withContext(Dispatchers.IO) {
             val manifest = File(dir, "parts.txt").apply { writeText(list.toString()) }
             val output = File(dir, "reader.${format.name.lowercase()}")
-            encodeReaderFiles(manifest,output,format,job.style.soxrRate,job.style.soxrBits)
+            encodeReaderFiles(manifest,output,format,if(job.style.soxrEnabled) job.style.soxrRate else Multi8.RATE,job.style.soxrBits,job.style.soxrEnabled)
             ensureActive()
             checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { stream ->
                 output.inputStream().use { check(it.copyTo(stream) == output.length()) }

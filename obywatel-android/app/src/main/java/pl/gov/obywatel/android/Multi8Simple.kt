@@ -16,7 +16,7 @@ import kotlinx.coroutines.*
 internal const val STOCK = "piper_multi8_simple"
 internal fun ReaderStyle.asStock(sid: Int) = copy(stockSid=sid.coerceIn(0,7),
     backend="PIPER_AUTO", slot=0, dialogue=-1, cast=emptyMap(), dspStrength=0f,
-    piperBlend=0f, ssmlMode="LOCAL", neural=false, resume=false, timer=0)
+    piperBlend=0f, ssmlMode=if(ssmlMode=="OFF") "OFF" else "LOCAL", neural=false, resume=false, timer=0)
 
 internal fun Context.stockStyle() = readerStyle(STOCK).asStock(
     getSharedPreferences(STOCK,0).getInt("sid",0))
@@ -29,7 +29,7 @@ internal fun SimpleMulti8Reader(source: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var text by remember(source) { mutableStateOf(source) }
     var style by remember { mutableStateOf(c.stockStyle()) }
-    var hq by remember { mutableStateOf(p.getBoolean("hq",true)) }
+    var hq by remember { mutableStateOf(p.getBoolean("flacMonitor",false)) }
     var ready by remember { mutableStateOf(Multi8.installed(c)) }
     var status by remember { mutableStateOf("") }
     var task by remember { mutableStateOf<Job?>(null) }
@@ -43,7 +43,7 @@ internal fun SimpleMulti8Reader(source: String) {
         p.edit().putInt("sid",checkNotNull(next.stockSid)).apply()
         c.saveStyle(next,STOCK)
     }
-    fun request() = ReadingJob(text,"","","pl","",1f,hq,true,true,"",style)
+    fun request() = ReadingJob(text,"","","pl","",1f,style.soxrEnabled,true,true,"",style)
     fun runTask(work: suspend () -> String) {
         if (task != null) return
         task = scope.launch(start=CoroutineStart.LAZY) {
@@ -70,19 +70,21 @@ internal fun SimpleMulti8Reader(source: String) {
             "Zapisano audiobook"
         }
     }
+    val root=remember { java.io.File(c.noBackupFilesDir,"multi8-pl-v1") }
+    val parts=listOf(Multi8Native.FRONT,Multi8Native.NAME,Multi8Native.CONFIG)
+    var selectedPart by rememberSaveable { mutableStateOf("") }
+    var loaded by remember { mutableStateOf(parts.filter { java.io.File(root,it).length()>0 }) }
     val importGguf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runTask {
-            Multi8Native.install(c,uri)
-            val dir=java.io.File(c.noBackupFilesDir,"multi8-pl-v1")
+        val part=selectedPart
+        selectedPart=""
+        if (uri != null && part in parts) runTask {
+            Multi8Native.install(c,uri,part)
+            loaded=parts.filter { java.io.File(root,it).length()>0 }
             ready=Multi8.installed(c)
-            val decoder=java.io.File(dir,Multi8Native.NAME).isFile
-            p.edit().putBoolean("nativeGGUF",decoder).apply()
-            when {
-                !java.io.File(dir,Multi8Native.CONFIG).isFile -> "Dodaj konfigurację voice.onnx.json"
-                !decoder -> "Dodaj jeszcze multi8-decoder.gguf"
-                java.io.File(dir,Multi8Native.FRONT).isFile -> "Enkoder i dekoder GGUF Vulkan"
-                else -> "Dekoder GGUF aktywny. Dodaj front.gguf dla pełnej syntezy GGUF"
-            }
+            val complete=Multi8Native.ready(root)
+            p.edit().putBoolean("nativeGGUF",complete).apply()
+            if(complete) "Komplet GGUF • gotowy do odczytu"
+            else "Wczytano $part • pozostało ${parts.size-loaded.size}"
         }
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) { uri ->
@@ -99,10 +101,23 @@ internal fun SimpleMulti8Reader(source: String) {
         Text("Piper Multi8 • polski",style=MaterialTheme.typography.titleMedium)
         if (status.isNotBlank()) Text(status)
         if (task != null) TextButton(onClick={task?.cancel()}) { Text("Przerwij") }
-        if (!ready) {
-            OutlinedButton(enabled=!busy,onClick={importGguf.launch(arrayOf("*/*"))}) {
-                Text("Importuj kolejno front.gguf, multi8-decoder.gguf i voice.onnx.json")
+        @Composable fun imports() {
+            for(part in parts) {
+                OutlinedButton(enabled=!busy && !playing,onClick={
+                    selectedPart=part
+                    importGguf.launch(arrayOf("*/*"))
+                }) { Text((if(part in loaded) "✓ Zmień " else "Wczytaj ")+part) }
             }
+            if(Multi8Native.ready(root)) {
+                TextButton(enabled=!busy && !playing,onClick={
+                    p.edit().putBoolean("nativeGGUF",true).putBoolean("ggufCpu",false).apply()
+                    status="Włączono GGUF • Vulkan"
+                }) { Text("Włącz GGUF • Vulkan") }
+            }
+            p.getString("ggufDebug",null)?.let { Text("Ostatni błąd • $it") }
+        }
+        if (!ready) {
+            imports()
             Button(enabled=!busy,onClick={ runTask {
                 Multi8.install(c) { status="Pobieranie Multi8 • $it%" }
                 ready=Multi8.installed(c)
@@ -114,6 +129,7 @@ internal fun SimpleMulti8Reader(source: String) {
             Text("Otwórz książkę lub dokument")
         }
         Text("PDF • TXT • MD • DOC • DOCX • RTF • EPUB",style=MaterialTheme.typography.bodySmall)
+        ReaderDetails("Modele GGUF • ${loaded.size}/3") { imports() }
         OutlinedTextField(text,{ text=it },modifier=Modifier.fillMaxWidth(),maxLines=6,
             label={Text("Tekst do czytania")})
         if (text!=source) TextButton(onClick={text=source}) { Text("Przywróć tekst z aplikacji") }
@@ -173,7 +189,18 @@ internal fun SimpleMulti8Reader(source: String) {
             Text("Zmiany obejmą fragmenty, które nie zostały jeszcze przygotowane.")
         }
         SimpleToneSliders(style,::update)
-        ReaderDetails("Jakość i SoXR • ${style.soxrRate} Hz") {
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            Switch(checked=style.soxrEnabled,enabled=editable,onCheckedChange={
+                update(style.copy(soxrEnabled=it))
+            })
+            Text(" SoXR")
+            Spacer(Modifier.weight(1f))
+            Switch(checked=style.ssmlMode!="OFF",enabled=editable,onCheckedChange={
+                update(style.copy(ssmlMode=if(it) "LOCAL" else "OFF"))
+            })
+            Text(" SSML")
+        }
+        if (style.soxrEnabled) ReaderDetails("Jakość i SoXR • ${style.soxrRate} Hz") {
             Text("Precyzja SoXR • ${style.soxrBits} bit")
             Slider(value=style.soxrBits.toFloat(),valueRange=16f..28f,steps=11,enabled=editable,
                 onValueChange={update(style.copy(soxrBits=kotlin.math.round(it).toInt()))})
@@ -184,9 +211,9 @@ internal fun SimpleMulti8Reader(source: String) {
             Row {
                 Switch(checked=hq,enabled=editable,onCheckedChange={
                     hq=it
-                    p.edit().putBoolean("hq",it).apply()
+                    p.edit().putBoolean("flacMonitor",it).apply()
                 })
-                Text(" Odsłuch FLAC z SoXR")
+                Text(" Odsłuch FLAC zamiast PCM")
             }
             Text("WAV i FLAC zachowują wybraną częstotliwość. MP3, AAC i OGG używają 48 kHz.")
         }
@@ -194,14 +221,14 @@ internal fun SimpleMulti8Reader(source: String) {
             ReaderChoice("Czytanie",style.readMode,TtsReadingPlanner.modes) {
                 update(style.copy(readMode=it))
             }
-            Multi8Live(style,hq,!busy,0)
+            Text("Bufor wyprzedzający • ${style.bufferSec} s")
+            Slider(value=style.bufferSec.toFloat(),valueRange=2f..10f,steps=7,enabled=editable,
+                onValueChange={update(style.copy(bufferSec=kotlin.math.round(it).toInt()))})
+            Multi8Live(style,style.soxrEnabled,!busy,0)
         }
         VoiceMasteringPanel(style.mastering,busy) { update(style.copy(mastering=it)) }
         TextButton(onClick={update(ReaderStyle(threads=style.threads).asStock(style.stockSid ?: 0))}) { Text("Przywróć neutralne brzmienie") }
-        ReaderDetails("Wydajność • ${if (p.getBoolean("nativeGGUF",false)) "GGUF • eksperymentalny" else Multi8.stockEngine(c) ?: "CPU"}") {
-            OutlinedButton(enabled=editable,onClick={importGguf.launch(arrayOf("*/*"))}) {
-                Text("Importuj front.gguf lub multi8-decoder.gguf")
-            }
+        ReaderDetails("Wydajność • ${if (p.getBoolean("nativeGGUF",false)) if(p.getBoolean("ggufCpu",false)) "GGUF • CPU" else "GGUF • Vulkan" else Multi8.stockEngine(c) ?: "CPU"}") {
             TextButton(enabled=editable && Multi8.onnxInstalled(c),onClick={
                 p.edit().putBoolean("nativeGGUF",false).apply()
                 status="Włączono ONNX"

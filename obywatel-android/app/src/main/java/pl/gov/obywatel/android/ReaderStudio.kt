@@ -84,7 +84,7 @@ internal data class ReaderStyle(
     val cast: Map<String, Int> = emptyMap(), val rate: Float = 1f, val gain: Int = 0,
     val piperNoise: Float = .3f, val piperRhythm: Float = .3f, val piperBlend: Float = 1f,
     val sentenceGap: Int = 0, val ssmlMode: String = "AUTO", val readMode: String = "AUTO", val bufferSec: Int = 3, val lastRtf: Float = 1f,
-    val pitchMatch: Float = 1f, val dspStrength: Float = .36f, val mastering: VoiceMastering = VoiceMastering(), val stockSid: Int? = null, val soxrRate: Int = MULTI8_HQ_RATE, val soxrBits: Int = 20
+    val pitchMatch: Float = 1f, val dspStrength: Float = .36f, val mastering: VoiceMastering = VoiceMastering(), val stockSid: Int? = null, val soxrRate: Int = MULTI8_HQ_RATE, val soxrBits: Int = 20, val soxrEnabled: Boolean = true
 )
 
 internal fun Context.readerStyle() = readerStyle("reader_voice")
@@ -102,14 +102,15 @@ internal fun Context.readerStyle(store: String): ReaderStyle {
         piperRhythm = p.getFloat("piperRhythm", .3f).coerceIn(0f, 1.2f),
         piperBlend = p.getFloat("piperBlend", 1f).coerceIn(0f, 1f), mastering = VoiceMastering.load(p),
         soxrRate=p.getInt("soxrRate",92000).takeIf { it in readerRates } ?: 92000,
-        soxrBits=p.getInt("soxrBits",20).coerceIn(16,28))
+        soxrBits=p.getInt("soxrBits",20).coerceIn(16,28),
+        soxrEnabled=p.getBoolean("soxrEnabled",store!=STOCK))
 }
 
 internal fun Context.saveStyle(s: ReaderStyle) = saveStyle(s, "reader_voice")
 
 internal fun Context.saveStyle(s: ReaderStyle, store: String) {
     val edit = getSharedPreferences(store, 0).edit()
-    edit.putInt("soxrRate",s.soxrRate).putInt("soxrBits",s.soxrBits)
+    edit.putBoolean("soxrEnabled",s.soxrEnabled).putInt("soxrRate",s.soxrRate).putInt("soxrBits",s.soxrBits)
     s.mastering.save(edit)
     edit.putFloat("pitchMatch",s.pitchMatch).putInt("sentenceGap",s.sentenceGap).putString("ssmlMode",s.ssmlMode).putString("readingMode",s.readMode).putInt("bufferSec",s.bufferSec).putFloat("dspStrength",s.dspStrength)
     edit.putFloat("emotion", s.emotion)
@@ -388,12 +389,12 @@ internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: St
                 model.outputStream().use { input.copyTo(it) }
             }
         }
-        filters.add("aresample=48000:resampler=soxr:precision=28")
+        filters.add(if(style.soxrEnabled) "aresample=48000:resampler=soxr:precision=28" else "aresample=48000")
         filters.add("arnndn=m="+model.path+":mix=0.65")
     }
     if (style.pitch != 0f) {
         val ratio = 2.0.pow(style.pitch / 12.0)
-        filters.add("aresample=24000:resampler=soxr:precision=28")
+        filters.add(if(style.soxrEnabled) "aresample=24000:resampler=soxr:precision=28" else "aresample=24000")
         filters.add("asetrate="+(24000*ratio).toInt())
         filters.add("atempo="+(1.0/ratio))
     }
@@ -409,7 +410,7 @@ internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: St
         val out = File(file.path + ".fx.wav")
         try {
             val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-i",file.path,
-                "-af",(filters + readerMasteringRateFilter(outputRate,style.soxrBits) +
+                "-af",(filters + (if(style.soxrEnabled) readerMasteringRateFilter(outputRate,style.soxrBits) else "aresample=$outputRate") +
                     (if (style.mastering.limiter) listOf(READER_PEAK_LIMIT) else emptyList())).joinToString(","),
                 "-ac","1","-c:a",if (outputBits == 24) "pcm_s24le" else "pcm_s16le",out.path))
             check(ReturnCode.isSuccess(result.returnCode) && out.length() > 44 && out.renameTo(file)) {
@@ -420,7 +421,11 @@ internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: St
 }
 
 internal fun readerGap(style: ReaderStyle, part: String): Int {
-    if ('\uE000' in part) return ReaderScript.pauseMs(part)
+    if ('\uE000' in part) return when {
+        style.ssmlMode=="OFF" -> 0
+        style.stockSid!=null -> ReaderScript.pauseMs(part).coerceAtMost(maxOf(350,style.sentenceGap))
+        else -> ReaderScript.pauseMs(part)
+    }
     val end = ReaderScript.plain(part).trimEnd('”','»','"').lastOrNull()
     return if (end in listOf('.', '!', '?', '…')) maxOf(style.sentenceGap,style.breath,style.pause)
         else style.pause
