@@ -166,21 +166,6 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun publishContext(temp: File, target: File) {
-        val limit = 256L * 1024 * 1024
-        if (temp.length() !in 1L..limit || !temp.renameTo(target)) return
-        val entries = target.parentFile?.listFiles() ?: return
-        var total = 0L
-        for (file in entries.sortedByDescending { it.lastModified() }) {
-            if (file.name.startsWith("pending-")) {
-                if (file.lastModified() < System.currentTimeMillis() - 86400000L) file.delete()
-                continue
-            }
-            total += file.length()
-            if (total > limit) file.delete()
-        }
-    }
-
     private fun decode(z: OnnxTensor, voice: OnnxTensor, run: OrtSession.RunOptions?): FloatArray {
         val frames = z.info.shape.last()
         val samples = multi8Samples(frames)
@@ -188,8 +173,8 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         require(voice.info.shape.contentEquals(longArrayOf(1,512,1)))
         var usedQdq = false
         var fallbackToBase = false
-        var pending: File? = null
-        var target: File? = null
+        var pending: Multi8Context? = null
+        var target: Multi8Context? = null
         val cached = decoderCache.remove(frames)
         if (cached != null) {
             decoderCache[frames] = cached
@@ -256,25 +241,28 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 val root = File(dir.parentFile, "multi8-qnn")
                 check(root.mkdirs() || root.isDirectory)
                 val key = variantId?.let { "$contextId-$it" } ?: contextId
-                File(root, "$key-$frames-$samples.onnx")
+                Multi8Context(root, "$key-$frames-$samples")
             } catch (_: Exception) { null } else null
-            target = disk
-            if (disk != null && disk.isFile) {
+            if (disk != null) {
                 try {
-                    decoder = openDecoder(disk)
-                    runCatching { disk.setLastModified(System.currentTimeMillis()) }
-                } catch (_: Exception) {
-                    runCatching { disk.delete() }
+                    disk.lookup()?.let { hit ->
+                        decoder = openDecoder(hit)
+                        target = disk
+                    }
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    runCatching { disk.invalidate() }
                 }
-            }
-            if (decoder == null && disk != null) {
-                val temp = File(disk.parentFile, "pending-${UUID.randomUUID()}.onnx")
-                try {
-                    decoder = openDecoder(original, temp)
-                    pending = temp
-                } catch (_: Exception) {
-                    // Context export is optional on older QNN drivers.
-                    runCatching { temp.delete() }
+                if (decoder == null) {
+                    try {
+                        if (disk.begin()) {
+                            decoder = openDecoder(original, disk.output)
+                            pending = disk
+                        }
+                    } catch (e: Exception) {
+                        runCatching { disk.discard() }
+                        if (e is CancellationException) throw e
+                    }
                 }
             }
             if (decoder == null) {
@@ -299,11 +287,12 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         check(pcm.all { it.isFinite() } && pcm.hasReaderSignal())
             verifyProvider(active)
             if (usedQdq) providerReport += " • QDQ uint8"
-            pending?.let { temp -> runCatching { publishContext(temp, checkNotNull(target)) } }
+            if (target != null) providerReport += " • kontekst z dysku"
+            if (runCatching { pending?.publish() }.getOrNull() == true) providerReport += " • zapisano kontekst"
             decoderCache[frames] = active to providerReport
             return pcm
         } catch (failure: Throwable) {
-            if (pending == null) runCatching { target?.delete() }
+            if (failure !is CancellationException) runCatching { target?.invalidate() }
             // Never reuse a decoder after failed or cancelled native inference.
             decoderCache.remove(frames)
             verified = false
@@ -315,7 +304,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             probe?.deleteRecursively()
             throw failure
         } finally {
-            runCatching { pending?.delete() }
+            runCatching { pending?.discard() }
         }
     }
 

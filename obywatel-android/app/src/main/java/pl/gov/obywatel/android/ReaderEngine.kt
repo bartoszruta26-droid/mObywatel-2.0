@@ -19,7 +19,7 @@ import java.util.UUID
 
 internal data class ReadingJob(val text: String, val engine: String, val voice: String,
     val source: String, val target: String, val speed: Float, val highQuality: Boolean = true,
-    val personalVoice: Boolean = false, val normalizePolish: Boolean = true, val dictionary: String = "", val style: ReaderStyle = ReaderStyle())
+    val personalVoice: Boolean = false, val normalizePolish: Boolean = true, val dictionary: String = "", val style: ReaderStyle = ReaderStyle(), val calibration: Boolean = false)
 
 internal enum class AudioExport(val codec: String, val mime: String) {
     WAV("pcm_s24le", "audio/wav"), MP3("libmp3lame", "audio/mpeg"),
@@ -242,7 +242,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                                 else -> "Piper • ${info.rate / 1000.0} kHz"
                             }) + String.format(Locale.forLanguageTag("pl-PL"), " • RTF z efektami %.2f",
                                 elapsedMs / (1000.0 * info.seconds)) +
-                                " • synteza $rawMs ms • efekty ${elapsedMs-rawMs} ms"
+                                " • synteza $rawMs ms • efekty ${elapsedMs-rawMs} ms • niedobory PCM: ${stream.underruns}"
                         }
                         current.delete()
                     }
@@ -265,6 +265,8 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         }
         check(selected.locale.language == locale.language) { "Wybierz głos dla języka $lang" }
         val ownEngine = job.engine.ifBlank { speech.defaultEngine.orEmpty() } == packageName
+        val tone = if (job.calibration || job.voice.isBlank() || ownEngine) null else PiperTone.reference(
+            this, PiperTone.key(job.engine.ifBlank { speech.defaultEngine.orEmpty() },job.voice,job.style.slot),job.style.slot)
         speech.setSpeechRate(job.speed)
         parts.forEachIndexed { index, part ->
             if (index < start) return@forEachIndexed
@@ -283,7 +285,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 override fun onStop(key: String?, interrupted: Boolean) = onError(key)
             })
             val phrasing = job.style.forPhrase(part)
-            val preview = folder == null && (job.highQuality || phrasing.rate != 1f || phrasing.gain != 0 || phrasing.pitch != job.style.pitch)
+            val preview = folder == null && (tone != null || job.highQuality || phrasing.rate != 1f || phrasing.gain != 0 || phrasing.pitch != job.style.pitch)
             if (!preview) before(index, parts.size, lang)
             val file = if (preview) File(cacheDir, "reader-$id.wav") else File(folder, "$index.wav")
             try {
@@ -300,8 +302,8 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 check(code == TextToSpeech.SUCCESS) { "Android TTS • błąd $code, fragment ${index + 1}" }
                 if (!preview && folder == null) delay((ReaderScript.pauseMs(part) + job.style.pause +
                     if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) job.style.breath else 0).toLong())
-                if (folder != null) shapeVoice(file, phrasing, part, MULTI8_HQ_RATE, forceRate=true, outputBits=24)
-                else if (preview) shapeVoice(file, phrasing, part)
+                if (!job.calibration && folder != null) shapeVoice(file, phrasing, part, MULTI8_HQ_RATE, forceRate=true, outputBits=24, tone=tone)
+                else if (!job.calibration && preview) shapeVoice(file, phrasing, part, tone=tone)
                 if (preview) playback.play(file) { before(index, parts.size, lang) }
             } finally {
                 if (preview) file.delete()

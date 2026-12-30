@@ -590,7 +590,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
             if (target.isNotEmpty()) Text("ML Kit może pobrać model językowy. Tłumaczenie obejmie też eksport.")
             val chosenLanguage = target.ifBlank { source }
             val matching = voices.filterKeys { chosenLanguage.isEmpty() || voiceLanguages[it] == chosenLanguage }
-            Text("Głosy offline w wybranym języku: ${matching.size}. Instalator zależy od silnika. W HayaiTTS wyszukaj np. Gosia, Darkman lub Amy.")
+            Text("Głosy offline w wybranym języku: ${matching.size}. Instalator zależy od silnika. W HayaiTTS wyszukaj np. meski_wg_glos lub Darkman.")
             TextButton(onClick = {
                 val pkg = engine.ifBlank { defaultEngine }
                 if (pkg.isBlank()) status = "Wybierz silnik mowy"
@@ -606,6 +606,38 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
             ReaderChoice("Głos", voice, mapOf("" to "Dobierz do języka") + matching) {
                 voice = it
                 if (target.isBlank() && it.isNotBlank()) source = voiceLanguages[it] ?: source
+            }
+            val toneEngine = engine.ifBlank { defaultEngine }
+            if (voice in matching && voiceLanguages[voice]=="pl" && voice.isNotBlank() && toneEngine.isNotBlank() && toneEngine != context.packageName) {
+                val slot = style.slot
+                val key = PiperTone.key(toneEngine,voice,slot)
+                var amount by remember(key) { mutableStateOf(prefs.getInt(key,100).toFloat()) }
+                var agreed by remember(key) { mutableStateOf(false) }
+                if (LocalPolishVoice.hasVoice(context,slot)) {
+                    Text("Dostosuj głos Piper do profilu Chatterbox ${slot+1} • do ${amount.toInt()}%")
+                    Text("Wybierz np. meski_wg_glos lub Darkman. Lektor porówna próbę bez korekcji z maksymalnie trzema wariantami i zapisze najlepszy do odczytu i eksportu. 0% wyłącza efekt.")
+                    Slider(value=amount, onValueChange={ amount=it }, valueRange=0f..100f, enabled=!busy)
+                    Checkbox(checked=agreed, onCheckedChange={ agreed=it }, enabled=!busy)
+                    Text("Profil Chatterbox zawiera tylko moje rzeczywiste nagrania. Użyj ich i wektora mówcy.")
+                    OutlinedButton(enabled=!busy && (agreed || amount.toInt()==0), onClick={
+                        val value = amount.toInt()
+                        val selectedVoice = voice
+                        busy=true
+                        scope.launch {
+                            try {
+                                status="Porównywanie barwy z wektorem Chatterbox…"
+                                val result = if (value==0) null else PiperTone.calibrate(context,slot,toneEngine,selectedVoice,value)
+                                val level = result?.level ?: 0
+                                prefs.edit().putInt(key,level).putString("$key:source",result?.hash)
+                                    .putString("$key:scores",result?.scores).apply()
+                                amount=level.toFloat()
+                                status="Zapisano dopasowanie dla $selectedVoice • $level%"
+                            } catch (e: CancellationException) { throw e }
+                            catch (e: Exception) { status=e.message ?: "Błąd profilu" }
+                            finally { busy=false }
+                        }
+                    }) { Text(if (amount.toInt()==0) "Wyłącz dopasowanie" else "Porównaj i zapisz barwę") }
+                } else Text("Aby dopasować barwę, dodaj nagrania do profilu ${slot+1} w trybie Chatterbox.")
             }
             }
             Text("Wymowa i odsłuch", style = MaterialTheme.typography.titleMedium)

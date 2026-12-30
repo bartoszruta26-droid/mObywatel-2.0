@@ -756,6 +756,31 @@ private suspend fun installAssets(c: Context, paths: List<String>, progress: sus
         }
     }
 
+    suspend fun speakerTarget(c: Context, slot: Int, bytes: ByteArray): FloatArray = lock.withLock {
+        val data = checkNotNull(VoiceProfileStore.load(profile(c,slot),bytes)) {
+            "Najpierw przygotuj profil Chatterbox z tych nagrań"
+        }[2].data
+        FloatArray(data.size/4).also {
+            ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(it)
+            voiceCosine(it,it)
+        }
+    }
+
+    suspend fun scoreClips(c: Context, target: FloatArray, clips: List<FloatArray>): DoubleArray = lock.withLock {
+        open(c, "speech_encoder", ReaderStyle(backend = "CPU")).use { encoder ->
+            val worker = currentCoroutineContext()
+            DoubleArray(clips.size) { i ->
+                worker.ensureActive()
+                val clip = clips[i]
+                floats(clip, 1L, clip.size.toLong()).use { audio ->
+                    encoder.run(mapOf("audio_values" to audio)).use {
+                        voiceCosine(target,it.tensor(2).samples())
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun vector(c: Context, samples: FloatArray): FloatArray = lock.withLock {
         val clip = samples.copyOf(minOf(samples.size, 240000))
         open(c, "speech_encoder", ReaderStyle(backend = "CPU")).use { encoder ->
@@ -770,9 +795,6 @@ private suspend fun installAssets(c: Context, paths: List<String>, progress: sus
         language: String, graph: String, style: ReaderStyle) {
         check(language == "pl") { "Multi8 obsługuje język polski" }
         val started = android.os.SystemClock.elapsedRealtime()
-        if (session.allowBenchmark && session.bindings.isEmpty()) {
-            Multi8.calibrate(c,style) { diagnostic.value = "Pierwszy pomiar AUTO • $it" }
-        }
         val (rawPcm, provider) = Multi8.render(c, session.multi8, text, style, session.bindings)
         val wave = trimPiperSilence(rawPcm,Multi8.RATE,style.sentenceGap)
         writeVoiceWave(wave, output, Multi8.RATE)
