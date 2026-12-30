@@ -25,11 +25,12 @@ jobs:
           url="https://huggingface.co/fox3000foxy/piper-voices-collection/resolve/81171151d112ec74568eaa21f4dcefa4cd69aad2/drewThomasson--Pipertts/content_piper_src_python_multi8plen147.onnx.onnx"
           curl -fsSL --retry 3 "$url" -o voice.onnx
           curl -fsSL --retry 3 "$url.json" -o voice.onnx.json
+          python obywatel-android/tools/multi8_gguf.py
           python obywatel-android/tools/multi8_calibrate.py voice.onnx voice.onnx.json 128 out
           sha256sum out/*.onnx
       - uses: actions/upload-artifact@v4
         with:
-          name: multi8-128
+          name: multi8-gguf-128
           path: out/
           if-no-files-found: error
           retention-days: 7
