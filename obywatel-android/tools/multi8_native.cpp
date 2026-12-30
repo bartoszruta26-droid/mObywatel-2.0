@@ -49,12 +49,24 @@ static void product(bool trans,int m,int n,int k,const float *a,const float *b,f
         for(int i=0;i<m;i++) for(int j=0;j<k;j++) tmp[i*k+j]=a[j*m+i];
         a=tmp.data();
     }
+#ifdef CHECK_PRODUCTS
+    vector<float> reference(m*n);
+    cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasNoTrans,m,n,k,1,a,k,b,n,0,reference.data(),n);
+#endif
     ggml_backend_tensor_set(left,a,0,ggml_nbytes(left));
     for(int i=0;i<n;i++) for(int j=0;j<k;j++) tmp[i*k+j]=b[j*n+i];
     ggml_backend_tensor_set(right,tmp.data(),0,ggml_nbytes(right));
     check(ggml_backend_graph_compute(vk,graph)==GGML_STATUS_SUCCESS);
     ggml_backend_tensor_get(result,tmp.data(),0,ggml_nbytes(result));
     for(int i=0;i<m;i++) for(int j=0;j<n;j++) dst[i*n+j]+=tmp[j*m+i];
+#ifdef CHECK_PRODUCTS
+    double diff=0,norm=0;
+    for(int i=0;i<m;i++) for(int j=0;j<n;j++){
+        diff+=pow(tmp[j*m+i]-reference[i*n+j],2);
+        norm+=pow(reference[i*n+j],2);
+    }
+    if(diff>1e-8*norm) cerr<<"matrix mismatch "<<m<<" "<<n<<" "<<k<<" "<<sqrt(diff/norm)<<endl;
+#endif
     ggml_backend_buffer_free(buf);
     ggml_free(ctx);
 #else

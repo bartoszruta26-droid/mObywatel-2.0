@@ -31,10 +31,10 @@ jobs:
           cmake --build build --target ggml-vulkan -j 3
           lib=$(dirname "$(find build -name 'libggml-base.so' | head -1)")
           g++ -O3 -std=c++17 -Illama/ggml/include obywatel-android/tools/multi8_native.cpp -L"$lib" -Wl,-rpath,"$lib" -lggml-base -lopenblas -o native
-          g++ -O3 -DMULTI8_VK -std=c++17 -Illama/ggml/include obywatel-android/tools/multi8_native.cpp -L"$lib" -Wl,-rpath,"$lib" -lggml-vulkan -lggml-base -o native-vk
+          g++ -O3 -DMULTI8_VK -DCHECK_PRODUCTS -std=c++17 -Illama/ggml/include obywatel-android/tools/multi8_native.cpp -L"$lib" -Wl,-rpath,"$lib" -lggml-vulkan -lopenblas -lggml-base -o native-vk
           python obywatel-android/tools/multi8_gguf.py
           export XDG_RUNTIME_DIR="$RUNNER_TEMP"
-          export GGML_VK_VISIBLE_DEVICES=0
+          export GGML_VK_VISIBLE_DEVICES=0 GGML_VK_DISABLE_F16=1 GGML_VK_DISABLE_COOPMAT=1 GGML_VK_DISABLE_COOPMAT2=1
           MULTI8_NATIVE=./native MULTI8_VK=./native-vk python obywatel-android/tools/multi8_calibrate.py voice.onnx voice.onnx.json 128 out
           sha256sum out/*.onnx
       - uses: actions/upload-artifact@v4
