@@ -26,6 +26,7 @@ jobs:
           curl -fsSL --retry 3 "$url" -o voice.onnx
           curl -fsSL --retry 3 "$url.json" -o voice.onnx.json
           git clone --quiet --depth 1 --branch b6500 https://github.com/ggml-org/llama.cpp.git llama
+          sed -i 's/std::async(string_to_spv_func/std::async(std::launch::deferred, string_to_spv_func/' llama/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
           cmake -DGGML_VULKAN=ON -S llama -B build -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_CURL=OFF -DGGML_BUILD_TESTS=OFF -DGGML_BUILD_EXAMPLES=OFF -DGGML_NATIVE=OFF
           cmake --build build --target ggml-vulkan -j 3
           lib=$(dirname "$(find build -name 'libggml-base.so' | head -1)")
