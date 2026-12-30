@@ -8,7 +8,11 @@
 #include <ggml-backend.h>
 #endif
 #include <gguf.h>
+#include <memory>
+#include <algorithm>
+#ifndef MULTI8_JNI
 #include <cblas.h>
+#endif
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include <vector>
@@ -28,7 +32,18 @@ struct Signal {
     }
 };
 // A[M,K] (or its transpose) times B[K,N]. Reference path prioritizes parity.
-static void product(bool trans,int m,int n,int k,const float *a,const float *b,float *dst){
+#ifdef MULTI8_VK
+struct Weight {
+    ggml_context *ctx=nullptr;
+    ggml_tensor *tensor=nullptr;
+    ggml_backend_buffer_t buffer=nullptr;
+    ~Weight(){ if(buffer) ggml_backend_buffer_free(buffer); if(ctx) ggml_free(ctx); }
+};
+using Weights=map<const float*,unique_ptr<Weight>>;
+static thread_local Weights *resident=nullptr;
+#endif
+static void product(bool trans,int m,int n,int k,const float *a,const float *b,float *dst,const float *key=nullptr){
+    if(!key) key=a;
 #ifdef MULTI8_VK
     // Avoid large N dispatches on Mesa and bound the intermediate Vulkan buffers.
     if(n>1024){
@@ -37,7 +52,7 @@ static void product(bool trans,int m,int n,int k,const float *a,const float *b,f
             vector<float> part(k*width), result(m*width);
             for(int j=0;j<k;j++)
                 copy_n(b+j*n+start,width,part.data()+j*width);
-            product(trans,m,width,k,a,part.data(),result.data());
+            product(trans,m,width,k,a,part.data(),result.data(),key);
             for(int i=0;i<m;i++) for(int j=0;j<width;j++)
                 dst[i*n+start+j]+=result[i*width+j];
         }
@@ -50,7 +65,7 @@ static void product(bool trans,int m,int n,int k,const float *a,const float *b,f
         for(int i=0;i<m;i++) for(int j=0;j<k;j++)
             lhs[i*inner+j]=trans?a[j*m+i]:a[i*k+j];
         copy_n(b,k*n,rhs.data());
-        product(false,rows,n,inner,lhs.data(),rhs.data(),result.data());
+        product(false,rows,n,inner,lhs.data(),rhs.data(),result.data(),key);
         for(int i=0;i<m*n;i++) dst[i]+=result[i];
         return;
     }
@@ -59,10 +74,31 @@ static void product(bool trans,int m,int n,int k,const float *a,const float *b,f
     check(vk);
     auto *ctx=ggml_init({2*1024*1024,nullptr,true});
     check(ctx);
-    auto *left=ggml_new_tensor_2d(ctx,GGML_TYPE_F32,k,m);
+    unique_ptr<ggml_context,decltype(&ggml_free)> scratch(ctx,ggml_free);
+    Weight local;
+    Weight *slot=&local;
+    if(resident){
+        auto &item=(*resident)[key];
+        if(!item) item=make_unique<Weight>();
+        slot=item.get();
+    }
+    bool upload=!slot->tensor;
+    if(upload){
+        slot->ctx=ggml_init({16384,nullptr,true});
+        check(slot->ctx);
+        slot->tensor=ggml_new_tensor_2d(slot->ctx,GGML_TYPE_F32,k,m);
+        slot->buffer=ggml_backend_alloc_ctx_tensors(slot->ctx,vk);
+        check(slot->buffer);
+    }
+    auto *left=slot->tensor;
+    check(left->ne[0]==k && left->ne[1]==m);
     auto *right=ggml_new_tensor_2d(ctx,GGML_TYPE_F32,k,n);
     auto *result=ggml_mul_mat(ctx,left,right);
+#ifdef MULTI8_JNI
+    check(ggml_prec_set_acc(result,GGML_PREC_F32));
+#else
     ggml_mul_mat_set_prec(result,GGML_PREC_F32);
+#endif
     check(ggml_backend_supports_op(vk,result));
     auto *graph=ggml_new_graph(ctx);
     ggml_build_forward_expand(graph,result);
@@ -77,7 +113,7 @@ static void product(bool trans,int m,int n,int k,const float *a,const float *b,f
     vector<float> reference(m*n);
     cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasNoTrans,m,n,k,1,a,k,b,n,0,reference.data(),n);
 #endif
-    ggml_backend_tensor_set(left,a,0,ggml_nbytes(left));
+    if(upload) ggml_backend_tensor_set(left,a,0,ggml_nbytes(left));
     for(int i=0;i<n;i++) for(int j=0;j<k;j++) tmp[i*k+j]=b[j*n+i];
     ggml_backend_tensor_set(right,tmp.data(),0,ggml_nbytes(right));
     check(ggml_backend_graph_compute(vk,graph)==GGML_STATUS_SUCCESS);
@@ -92,7 +128,7 @@ static void product(bool trans,int m,int n,int k,const float *a,const float *b,f
     if(diff>1e-8*norm) cerr<<"matrix mismatch "<<m<<" "<<n<<" "<<k<<" "<<sqrt(diff/norm)<<endl;
 #endif
     ggml_backend_buffer_free(buf);
-    ggml_free(ctx);
+
 #else
     cblas_sgemm(CblasRowMajor,trans?CblasTrans:CblasNoTrans,CblasNoTrans,m,n,k,
                 1,a,trans?m:k,b,n,1,dst,n);
@@ -169,6 +205,51 @@ static Signal decode(ggml_context *ctx,const J &graph,Signal z,Signal voice){
     }
     return move(values.at("output"));
 }
+#ifdef MULTI8_JNI
+#include <jni.h>
+struct VoiceDecoder {
+    ggml_context *ctx=nullptr;
+    gguf_context *file=nullptr;
+    Weights weights;
+    J graph;
+    ~VoiceDecoder(){ if(file) gguf_free(file); if(ctx) ggml_free(ctx); }
+};
+#define JNI_FN(name) Java_pl_gov_obywatel_android_Multi8Native_##name
+extern "C" JNIEXPORT jlong JNICALL JNI_FN(openModel)(JNIEnv *e,jobject,jstring path){
+    try{
+        auto d=make_unique<VoiceDecoder>();
+        auto p=e->GetStringUTFChars(path,nullptr);
+        if(!p) return 0;
+        d->file=gguf_init_from_file(p,{false,&d->ctx});
+        e->ReleaseStringUTFChars(path,p);
+        check(d->file && d->ctx);
+        auto id=gguf_find_key(d->file,"piper.graph");
+        check(id>=0);
+        d->graph=J::parse(gguf_get_val_str(d->file,id));
+        return reinterpret_cast<jlong>(d.release());
+    }catch(...){return 0;}
+}
+extern "C" JNIEXPORT void JNICALL JNI_FN(releaseModel)(JNIEnv*,jobject,jlong ptr){
+    delete reinterpret_cast<VoiceDecoder*>(ptr);
+}
+extern "C" JNIEXPORT jfloatArray JNICALL JNI_FN(renderModel)(JNIEnv *e,jobject,jlong ptr,jfloatArray latent,jfloatArray speaker){
+    try{
+        auto d=reinterpret_cast<VoiceDecoder*>(ptr);
+        int size=e->GetArrayLength(latent);
+        check(d && size%192==0 && size>0 && size<=192*1024 && e->GetArrayLength(speaker)==512);
+        Signal z(192,size/192),v(512,1);
+        e->GetFloatArrayRegion(latent,0,size,z.x.data());
+        e->GetFloatArrayRegion(speaker,0,512,v.x.data());
+        if(e->ExceptionCheck()) return nullptr;
+        resident=&d->weights;
+        auto y=decode(d->ctx,d->graph,move(z),move(v));
+        resident=nullptr;
+        auto out=e->NewFloatArray(y.x.size());
+        if(out) e->SetFloatArrayRegion(out,0,y.x.size(),y.x.data());
+        return out;
+    }catch(...){resident=nullptr;return nullptr;}
+}
+#else
 int main(int argc,char **argv){
     check(argc==4);
     ggml_context *ctx=nullptr;
@@ -187,3 +268,5 @@ int main(int argc,char **argv){
     gguf_free(file);
     ggml_free(ctx);
 }
+
+#endif

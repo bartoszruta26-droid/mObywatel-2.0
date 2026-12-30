@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: CC0-1.0
+name: Multi8 JNI
+on:
+  push:
+    branches: [piper/jni-multi8-0d46a45]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          curl -fsSL https://github.com/ggml-org/llama.cpp/archive/1579b02545274244eb159d204218d8dfab37baf0.tar.gz -o llama.tar.gz
+          mkdir llama
+          tar -xf llama.tar.gz --strip-components=1 -C llama
+          g++ -std=c++17 -DMULTI8_JNI -DMULTI8_VK -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -Illama/ggml/include -Illama/vendor -fsyntax-only obywatel-android/tools/multi8_native.cpp
